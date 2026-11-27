@@ -1,1 +1,60 @@
 # bil372-health-system
+
+BIL372 Veritabanı Sistemleri (TOBB ETÜ) dönem projesi. MHRS ve e-Nabız'dan esinlenen,
+sentetik veriyle çalışan bir kişisel sağlık ve randevu sistemi.
+PostgreSQL + Java 17 / Spring Boot 3 / JDBC.
+
+Proje kapsamı ve yol haritası: [docs/ROADMAP.md](docs/ROADMAP.md)
+
+## Gereksinimler
+
+- Git
+- PostgreSQL 16 (`psql` dahil)
+- JDK 17 veya üstü
+- Python 3.10 veya üstü (yalnızca veri üretimi için)
+
+## Veritabanı kurulumu
+
+Komutlar repo kök dizininde çalıştırılır.
+
+**1. PostgreSQL sunucusunu başlatın**
+
+| Platform | Komut |
+|---|---|
+| macOS (Postgres.app) | Uygulamayı açın → *Start*. `psql`'i PATH'e eklemek için: `export PATH="/Applications/Postgres.app/Contents/Versions/latest/bin:$PATH"` |
+| macOS (Homebrew) | `brew services start postgresql@16` |
+| Linux / WSL | `sudo service postgresql start` |
+| Windows | PostgreSQL servisi kurulumla birlikte otomatik başlar |
+
+**2. Veritabanını oluşturun ve şemayı kurun**
+
+```bash
+createdb -U postgres bil372
+psql -U postgres -d bil372 -f db/setup.sql
+```
+
+**3. (İsteğe bağlı) Kısıt ve trigger testlerini çalıştırın**
+
+```bash
+psql -U postgres -d bil372 -f db/tests/schema_test.sql
+```
+
+Her satır `OK` ile başlamalı. Test sonunda ROLLBACK yapar, veritabanında iz bırakmaz.
+
+**Veritabanını sıfırlamak için**
+
+```bash
+dropdb -U postgres bil372
+createdb -U postgres bil372
+psql -U postgres -d bil372 -f db/setup.sql
+```
+
+> Postgres.app'te varsayılan kullanıcı macOS kullanıcı adınız olabilir. `-U postgres`
+> hata verirse `-U` parametresini kaldırarak deneyin.
+
+## Klasörler
+
+| Klasör | İçerik |
+|---|---|
+| `db/` | `00_schema.sql` (tablolar, kısıtlar) · `01_triggers.sql` · `02_indexes.sql` · `setup.sql` (hepsini sırayla çalıştırır) · `tests/` |
+| `docs/` | Proje tanımı, ara rapor, yol haritası, diyagramlar |

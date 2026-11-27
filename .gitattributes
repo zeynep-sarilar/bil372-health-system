@@ -1,0 +1,13 @@
+# Tüm metin dosyaları repoda LF satır sonuyla tutulur (Windows/WSL ve macOS uyumu)
+* text=auto eol=lf
+
+# Windows betikleri CRLF ister
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# İkili dosyalar
+*.pdf  binary
+*.png  binary
+*.jpg  binary
+*.docx binary
+*.jar  binary
