@@ -45,9 +45,10 @@ Süre kısa: öncelik her zaman **teslim şartlarını eksiksiz karşılamak**, 
 
 | Dosya | İçerik |
 |---|---|
-| `docs/BIL372_Ara_Rapor1.docx` | Ara rapor: domain, şema, silme kuralları, transaction senaryoları, indeksler, roller, menüler, analitik sorgular |
+| `docs/BIL372_Ara_Rapor1.pdf` | Ara rapor: domain, şema, silme kuralları, transaction senaryoları, indeksler, roller, menüler, analitik sorgular |
 | `docs/Proje_Tanimi.pdf` | Ders proje rehberi — **şartların asıl kaynağı** |
-| `db/schema.sql` | PostgreSQL şeması v2: 17 tablo + 6 indeks |
+| `docs/ROADMAP.md` | **Yol haritası:** alınan kararlar, klasör yapısı, görev dağılımı, takvim |
+| `db/schema.sql` | PostgreSQL şeması v2: 17 tablo + 6 indeks (v3, `db/00_schema.sql` ve devamı olarak yazılacak) |
 | `docs/relational_schema_v2.drawio` | İlişkisel şema diyagramı (draw.io) |
 
 Şema, rapor ve diyagram **birbiriyle tutarlı kalmalı.** Birinde değişiklik yapılırsa diğer ikisi de
@@ -96,51 +97,35 @@ Tablo adları İngilizce PascalCase, sütunlar snake_case. Durum/rol değerleri 
 - **Paylaşım:** `DataShare` (`expires_at > granted_at`)
 - **Büyük tablolar (≥250k):** `Appointment`, `Visit`, `Diagnosis`, `LabResult`
 
-## 6. Bilinen tasarım sorunları ve açık noktalar
+## 6. Tasarım kararları ve açık noktalar
 
-Bunlar ara rapor şemasında fark edilen noktalar. Düzeltmeden önce kullanıcıyla konuş; her kararın
-gerekçesi son rapora yazılabilecek şekilde not edilmeli.
+Kararların gerekçeleri `docs/ROADMAP.md` Bölüm 1'de; son rapora oradan aktarılır.
+Yeni bir şema değişikliği önce önerilir ve onay alınır (Bölüm 9).
 
-1. **İptal edilen slot yeniden alınamıyor (hata).** `Appointment.slot_id UNIQUE` olduğu için iptal
-   edilmiş randevu satırı slotu kilitli tutar; "slot tekrar açılır" senaryosu yeni bir randevu
-   eklenince UNIQUE ihlali verir. Olası çözüm: sütun UNIQUE'i kaldırılıp
-   `CREATE UNIQUE INDEX ... ON Appointment(slot_id) WHERE status <> 'IPTAL'` (partial unique index).
-2. **Özelleştirme denetlenmiyor.** `Person.role` ile alt tablo (Patient/Doctor/Admin) uyumu
-   veritabanında zorlanmıyor; role='HASTA' olan kişiye Doctor satırı eklenebilir. Trigger ile
-   denetlenebilir ya da raporda uygulama katmanında denetlendiği belirtilir.
-3. **Visit'te türetilebilir veri.** `Visit.institution_id` doktorun kurumundan, `patient_id`/`doctor_id`
-   ise randevudan türetilebilir → normalizasyon bölümünde tartışılmalı (3NF/BCNF). Gerekçe:
-   doktorun kurum değiştirmesi ve randevusuz ziyaretler için tarihsel kayıt. Randevulu ziyarette
-   tutarlılık trigger veya uygulama ile sağlanmalı.
-4. **`DoctorSchedule.is_available` ile aktif randevu çift bilgi.** Transaction içinde birlikte
-   güncellenmeli; raporda bilinçli denormalizasyon olarak açıklanabilir.
-5. **Eksik CHECK'ler:** `LabTest.ref_min <= ref_max`, `DataShare.scope` için izinli değer listesi,
-   `Patient.blood_type` değer listesi, `Appointment.cancelled_at` yalnızca status='IPTAL' iken dolu.
-6. **Tutarsız silme kuralları:** `Doctor.person_id → Person` için kural yok (Patient/Admin CASCADE);
-   `Prescription.visit_id` RESTRICT iken Diagnosis/LabResult CASCADE. Bilinçli ise raporda gerekçelendir.
-7. **Rol yetkileri satır düzeyinde.** "Doktor yalnızca kendi hastaları", "hasta yalnızca kendi kaydı"
-   GRANT ile tek başına sağlanamaz → view'lar ve/veya Row-Level Security (RLS) gerekir.
-8. **ODBC/JDBC şartı.** Teknoloji seçimi bu şartla uyumlu olmalı (ör. Java + JDBC, ya da Python +
-   psycopg/pyodbc — psycopg kullanılırsa raporda sürücü katmanı olarak açıklanmalı). Seçim henüz yapılmadı.
+**Karara bağlananlar (şema v3):**
+1. İptal edilen slot: `Appointment.slot_id` UNIQUE kaldırılır, yerine
+   `UNIQUE INDEX ... WHERE status <> 'IPTAL'` (partial unique index).
+2. Özelleştirme: `Person.role` ile Patient/Doctor/Admin uyumu trigger ile denetlenir.
+3. Visit: randevusuz ziyaret yok → `appointment_id` NOT NULL. `patient_id`, `doctor_id`,
+   `institution_id` bilinçli denormalizasyon olarak kalır (tarihsel kurum bilgisi + sorgu performansı);
+   randevu/slot/doktor ile tutarlılığı trigger denetler.
+4. Eksik CHECK'ler eklenir: `ref_min <= ref_max`, `DataShare.scope` ve `blood_type` değer listeleri,
+   `(status = 'IPTAL') = (cancelled_at IS NOT NULL)`.
+5. Silme kuralları: `Doctor.person_id` ve `Visit.appointment_id` → RESTRICT; `Prescription.visit_id`
+   RESTRICT kalır (reçete yasal belge), Diagnosis/LabResult CASCADE kalır.
+6. Uygulama: Java 17+ / Spring Boot 3 / düz JDBC / Thymeleaf (PDF'teki ODBC/JDBC şartı).
 
-## 7. Hedef repo yapısı (öneri)
+**Açık kalanlar:**
+- `DoctorSchedule.is_available` ile aktif randevu çift bilgi: transaction içinde birlikte güncellenir;
+  raporda bilinçli denormalizasyon olarak açıklanacak.
+- Rol yetkileri satır düzeyinde ("doktor yalnızca kendi hastaları") → view'lar + RLS ile çözülecek.
+- Ara rapordaki "randevusuz (acil) ziyaret" ifadesi son raporda düzeltilecek.
 
-```
-db/
-  schema.sql          -- tablolar, kısıtlar
-  constraints.sql     -- trigger'lar, ek kısıtlar (varsa)
-  indexes.sql
-  views.sql
-  roles.sql           -- CREATE ROLE, GRANT/REVOKE, RLS
-  queries/            -- 5 analitik sorgu, her biri ayrı dosya
-  perf/               -- EXPLAIN ANALYZE çıktıları (indeksli / indekssiz)
-data/
-  generate.py         -- sentetik veri üretimi
-  load.sql / load.sh  -- COPY ile toplu yükleme
-app/                  -- web uygulaması
-docs/                 -- raporlar, diyagramlar, ekran görüntüleri
-README.md             -- kurulum ve çalıştırma adımları
-```
+## 7. Repo yapısı ve görev dağılımı
+
+Klasör yapısı, modül sahipliği (Zeynep: Randevu · Delfin: Muayene/Reçete · İpek: Tahlil/Paylaşım)
+ve takvim `docs/ROADMAP.md`'de. Herkes kendi modül klasöründe çalışır; `db/00_schema.sql` ortak
+sözleşmedir, değişikliği grupça konuşulur.
 
 ## 8. Teknik kurallar
 
@@ -151,7 +136,9 @@ README.md             -- kurulum ve çalıştırma adımları
   "%20'yi geçen poliklinikler" sorgusu anlamlı sonuç versin; bazı tahlil sonuçları referans dışında olsun;
   bazı doktorlar hiç reçete yazmamış olsun). Rastgelelik için sabit seed kullan.
 - Gerçek kişisel veri yok. TC no, telefon, e-posta tamamen sahte; şifreler hash'li.
-- Uygulamada SQL injection'a karşı **her zaman parametreli sorgu.**
+- Uygulamada SQL injection'a karşı **her zaman `PreparedStatement`** (parametreli sorgu).
+- Transaction'lar JDBC ile açıkça yönetilir: `setAutoCommit(false)` → `commit()`, hata durumunda
+  `rollback()`. Spring'in `@Transactional`'ı kullanılmaz; böylece BEGIN/COMMIT/ROLLBACK kodda görünür.
 - Transaction senaryolarında hata durumunda ROLLBACK'in gerçekten çalıştığı test edilip demoda
   gösterilebilir olmalı (ör. eşzamanlı aynı slota randevu denemesi).
 - Performans karşılaştırması: aynı sorgu için indeks varken ve `DROP INDEX` / `SET enable_indexscan=off`
@@ -173,6 +160,8 @@ README.md             -- kurulum ve çalıştırma adımları
   push, branch açma, PR açma/düzenleme kullanıcıya metin gösterilip açık onay alınmadan yapılmaz.
   Her işlem için ayrı onay gerekir.
 - **CLAUDE.md ve CLAUDE.local.md'yi sormadan değiştirme.** Değişiklik gerekiyorsa önce öner, onay al.
+- **Git akışı:** iskelet `main`'e; sonrasında her iş kendi dalında (`feature/...`, `docs/...`), kısa ömürlü,
+  PR ile `main`'e birleşir.
 - Bir görev bitince bu dosyadaki "Durum" bölümünü güncelle.
 
 ## 10. Durum
@@ -180,11 +169,14 @@ README.md             -- kurulum ve çalıştırma adımları
 - [x] Ara rapor teslim edildi
 - [x] İlişkisel şema (SQL + draw.io) v2
 - [x] GitHub reposu oluşturuldu
-- [ ] İlk commit (dokümanlar + şema + CLAUDE.md) atıldı
+- [x] CLAUDE.md + .gitignore commit edildi
+- [ ] Dokümanlar + şema + ROADMAP repoya eklendi
 - [ ] `.gitignore`, `.gitattributes`, `.env.example`, `README.md` eklendi
 - [ ] `schema.sql` boş bir PostgreSQL veritabanında hatasız çalıştı
-- [ ] Bölüm 6'daki şema sorunlarına karar verildi ve şema v3'e geçildi
-- [ ] Teknoloji yığını seçildi (backend, sürücü, frontend)
+- [x] Bölüm 6'daki şema sorunlarına karar verildi
+- [ ] Şema v3 yazıldı ve test edildi
+- [x] Teknoloji yığını seçildi (Java + Spring Boot + JDBC + Thymeleaf)
+- [x] Yol haritası ve görev dağılımı (`docs/ROADMAP.md`)
 - [ ] EER diyagramı
 - [ ] Normalizasyon analizi
 - [ ] View'lar
