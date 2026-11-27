@@ -1,7 +1,7 @@
 # BIL372 MHRS + e-Nabız — Yol Haritası
 
 Son teslim: **3 Aralık 2026, 23:59** (son rapor + tüm tasarım/uyarlama/kod dosyaları).
-Kaynaklar: `docs/Proje_Tanimi.pdf` (şartlar), `docs/BIL372_Ara_Rapor1.pdf` (ara rapor), `db/schema.sql` (şema v2).
+Kaynaklar: `docs/Proje_Tanimi.pdf` (şartlar), `docs/BIL372_Ara_Rapor1.pdf` (ara rapor), `db/00_schema.sql` (şema v3; kurulum: `db/setup.sql`).
 
 > **Proje rehberinden iki bağlayıcı kural**
 > 1. *"Ekip üyelerinin projeye katkısı eşit olacak ve her üye projenin tüm aşamalarında görev alacaktır."*

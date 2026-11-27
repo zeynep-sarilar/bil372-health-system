@@ -48,8 +48,8 @@ Süre kısa: öncelik her zaman **teslim şartlarını eksiksiz karşılamak**, 
 | `docs/BIL372_Ara_Rapor1.pdf` | Ara rapor: domain, şema, silme kuralları, transaction senaryoları, indeksler, roller, menüler, analitik sorgular |
 | `docs/Proje_Tanimi.pdf` | Ders proje rehberi — **şartların asıl kaynağı** |
 | `docs/ROADMAP.md` | **Yol haritası:** alınan kararlar, klasör yapısı, görev dağılımı, takvim |
-| `db/schema.sql` | PostgreSQL şeması v2: 17 tablo + 6 indeks (v3, `db/00_schema.sql` ve devamı olarak yazılacak) |
-| `docs/relational_schema_v2.drawio` | İlişkisel şema diyagramı (draw.io) |
+| `db/00_schema.sql` | PostgreSQL şeması v3: 17 tablo + kısıtlar. Trigger'lar `db/01_triggers.sql`, 6 indeks `db/02_indexes.sql`; hepsi `db/setup.sql` ile kurulur, `db/tests/schema_test.sql` ile test edilir |
+| `docs/relational_schema_v2.drawio` | İlişkisel şema diyagramı (draw.io) — **hâlâ v2, v3'e güncellenmeli** |
 
 Şema, rapor ve diyagram **birbiriyle tutarlı kalmalı.** Birinde değişiklik yapılırsa diğer ikisi de
 güncellenir (ya da güncellenmesi gerektiği açıkça not edilir).
@@ -152,7 +152,7 @@ sözleşmedir, değişikliği grupça konuşulur.
   *ne yaptığını ve neden* kısaca açıkla; tasarım kararlarında alternatifleri ve seçilen yolun gerekçesini
   belirt. Kullanıcı bir şeyi "kendim yapmak istiyorum" derse çözümü yazma, yol göster.
 - **Şemayı sessizce değiştirme.** Bölüm 6'daki sorunlar dahil, şema değişikliklerini önce öner,
-  onay al, sonra `schema.sql` + diyagram + rapor notu birlikte güncellensin.
+  onay al, sonra `db/00_schema.sql` (gerekirse trigger/indeks dosyaları) + diyagram + rapor notu birlikte güncellensin.
 - Küçük, test edilebilir adımlarla ilerle; her SQL dosyası boş bir veritabanında baştan sona
   hatasız çalışmalı.
 - Çalıştırılabilir her şey için README'ye komut ekle (kurulum, veri yükleme, uygulamayı başlatma).
@@ -170,11 +170,12 @@ sözleşmedir, değişikliği grupça konuşulur.
 - [x] İlişkisel şema (SQL + draw.io) v2
 - [x] GitHub reposu oluşturuldu
 - [x] CLAUDE.md + .gitignore commit edildi
-- [ ] Dokümanlar + şema + ROADMAP repoya eklendi
-- [ ] `.gitignore`, `.gitattributes`, `.env.example`, `README.md` eklendi
-- [ ] `schema.sql` boş bir PostgreSQL veritabanında hatasız çalıştı
+- [x] Dokümanlar + şema + ROADMAP repoya eklendi
+- [x] `.gitignore`, `.gitattributes`, `.env.example`, `README.md` eklendi
 - [x] Bölüm 6'daki şema sorunlarına karar verildi
-- [ ] Şema v3 yazıldı ve test edildi
+- [x] Şema v3 yazıldı ve boş veritabanında test edildi (`db/setup.sql` + `db/tests/schema_test.sql`, PostgreSQL 19)
+- [ ] İlişkisel şema diyagramı v3'e güncellendi
+- [ ] Faz 0: iskelet uygulama + `common/` (PR 2), veri üretici çatısı (PR 3)
 - [x] Teknoloji yığını seçildi (Java + Spring Boot + JDBC + Thymeleaf)
 - [x] Yol haritası ve görev dağılımı (`docs/ROADMAP.md`)
 - [ ] EER diyagramı
