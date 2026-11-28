@@ -1,33 +1,33 @@
 """
-Randevu veri üreticisi: DoctorSchedule (slotlar) ve Appointment.
+Randevu verisi: DoctorSchedule + Appointment.                     Sahibi: Zeynep
 
-core.py'den sonra çalışır; ondan şunları kullanır:
-    ctx.doctors, ctx.no_show_rate_by_department, ctx.patient_ids,
-    ctx.patients_by_family_doctor, ctx.family_department_id, ctx.demo_ids, ctx.ref_date
+Girdi (ctx.shared, core.py'den):
+  doctors, patients, demo_users, family_department_id, no_show_rate_by_department,
+  patients_by_family_doctor, ref_date
 
 Model (raporda "Veri yükleme" bölümüne aktarılacak):
   - Her doktorun haftada 1-3 poliklinik günü vardır (aile hekimleri her iş günü).
     O günlerde sabah (09:00) ya da öğleden sonra (13:30) başlayan, 15 dakikalık
     8-16 slotluk bir oturum açılır. Resmî tatillerde slot açılmaz.
+  - Doktor bazı poliklinik günlerinde oturum açmaz (izin, ameliyat, nöbet). Bu olasılık,
+    toplam randevu sayısı ctx.scale["appointments"] hedefine yaklaşacak şekilde ayarlanır.
   - Geçmiş slotlar (ref_date'ten önce): doktorun popülerliğine göre dolu/boş.
-    Dolu slotta randevu ya IPTAL edilir (bir kısmı başka hastaya yeniden verilir)
+    Dolu slottaki randevu ya IPTAL edilir (bir kısmı başka hastaya yeniden verilir)
     ya da GELMEDI / TAMAMLANDI olur. GELMEDI olasılığı = poliklinik oranı + doktor sapması
     -> Q2'de bazı poliklinikler %20'yi geçer.
   - Gelecek slotlar: yakın günler daha dolu; durum ALINDI ya da IPTAL.
   - is_available = slotta aktif (IPTAL olmayan) randevu yok.
     Bir slotta en fazla bir aktif randevu olur (uq_appointment_active_slot ile uyumlu).
 
-Delfin'in visits.py'si için çıktı:
-    ctx.completed_appointments = [(appointment_id, patient_id, doctor_id, institution_id, slot_start), ...]
-
-Tek başına çalıştırma (core.py'yi de çalıştırır):
-    python3 data/gen/appointments.py --scale small --out data/out
+ctx.shared'e bıraktıkları:
+  completed_appointments : [(appointment_id, patient_id, doctor_id, institution_id,
+                             slot_start)]   # TAMAMLANDI olanlar, visits.py kullanır
 """
 
-import csv
 import itertools
-import os
 from datetime import date, datetime, time, timedelta
+
+from .common import fmt_ts
 
 SLOT_MINUTES = 15
 
@@ -53,20 +53,8 @@ CANCEL_RATE = 0.08                # dolu slottaki randevunun iptal edilme olası
 REBOOK_RATE = 0.50                # iptal edilen slotun başka hastaya yeniden verilmesi
 DOCTOR_NO_SHOW_SPREAD = 0.03      # doktor bazında GELMEDI oranı sapması (±)
 FAMILY_OWN_PATIENT = 0.80         # aile hekimi randevusunun kendi kayıtlı hastasından olma olasılığı
-BOOKING_LEAD_DAYS = (0, 30)       # randevu, slottan kaç gün önce alınmış
+BOOKING_LEAD_DAYS = 30            # randevu, slottan en fazla kaç gün önce alınmış
 DEMO_PATIENT_WEIGHT = 10          # demo hastası ortalamadan çok randevu alsın (ekran dolu görünsün)
-
-
-def _write_csv(out_dir, table, header, rows):
-    path = os.path.join(out_dir, f"{table.lower()}.csv")
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(header)
-        w.writerows(rows)
-
-
-def _ts(dt):
-    return dt.isoformat(sep=" ") if dt is not None else None
 
 
 def _weighted(rng, pairs):
@@ -74,22 +62,29 @@ def _weighted(rng, pairs):
     return rng.choices(values, weights=weights, k=1)[0]
 
 
-def generate(ctx):
-    rng = ctx.rng
-    now = datetime.combine(ctx.ref_date, time(0, 0))
-    start_day, end_day = PERIODS[ctx.scale]
-    family_dept = ctx.family_department_id
+def _future_occupancy(days_ahead):
+    return max(0.20, 0.95 - 0.02 * days_ahead)
 
-    # Hasta seçimi: bazı hastalar sık randevu alır (kronik hasta), çoğu az.
-    # cum_weights önceden hesaplanır -> 400k seçim hızlı olur.
-    patient_ids = ctx.patient_ids
+
+def generate(ctx):
+    rng = ctx.rng_for("appointments")
+    sh = ctx.shared
+    now = datetime.combine(sh["ref_date"], time(0, 0))
+    family_dept = sh["family_department_id"]
+    start_day, end_day = PERIODS[ctx.scale_name]
+    work_days = [start_day + timedelta(days=i) for i in range((end_day - start_day).days + 1)]
+    work_days = [d for d in work_days if d.weekday() < 5 and d not in HOLIDAYS]
+
+    # --- Hasta seçimi: bazı hastalar sık randevu alır (kronik hasta), çoğu az ---
+    patient_ids = sh["patients"]
     weights = [rng.paretovariate(2.0) for _ in patient_ids]
-    weights[patient_ids.index(ctx.demo_ids["HASTA"])] = DEMO_PATIENT_WEIGHT
-    cum_weights = list(itertools.accumulate(weights))
+    weights[patient_ids.index(sh["demo_users"]["HASTA"])] = DEMO_PATIENT_WEIGHT
+    cum_weights = list(itertools.accumulate(weights))       # 300k+ seçim için önceden hesaplanır
+    own_patients = sh["patients_by_family_doctor"]
 
     def pick_patient(doctor_id, dept_id, exclude=None):
         while True:
-            own = ctx.patients_by_family_doctor.get(doctor_id)
+            own = own_patients.get(doctor_id)
             if dept_id == family_dept and own and rng.random() < FAMILY_OWN_PATIENT:
                 pid = rng.choice(own)
             else:
@@ -97,18 +92,38 @@ def generate(ctx):
             if pid != exclude:
                 return pid
 
-    days = [start_day + timedelta(days=i) for i in range((end_day - start_day).days + 1)]
-    work_days = [d for d in days if d.weekday() < 5 and d not in HOLIDAYS]
+    # --- 1. Doktorların çalışma düzeni ---
+    plans = []
+    for doctor_id, institution_id, dept_id in sh["doctors"]:
+        if dept_id == family_dept:
+            weekdays = {0, 1, 2, 3, 4}
+        else:
+            weekdays = set(rng.sample(range(5), _weighted(rng, DAYS_PER_WEEK)))
+        base_rate = sh["no_show_rate_by_department"][dept_id]
+        plans.append(dict(
+            doctor_id=doctor_id, institution_id=institution_id, dept_id=dept_id,
+            weekdays=weekdays,
+            session_start={wd: rng.choice(SESSION_STARTS) for wd in weekdays},
+            n_slots=rng.randint(*SLOTS_PER_SESSION),
+            occupancy=rng.uniform(*PAST_OCCUPANCY),
+            no_show=min(max(base_rate + rng.uniform(-DOCTOR_NO_SHOW_SPREAD, DOCTOR_NO_SHOW_SPREAD), 0.0), 1.0),
+        ))
 
-    slots = []          # (slot_id, doctor_id, slot_start, slot_end, is_available)
-    appointments = []   # (appointment_id, patient_id, slot_id, status, created_at, cancelled_at)
-    completed = []
-    slot_ids = itertools.count(1)
-    appt_ids = itertools.count(1)
+    # --- 2. Hedefe göre oturum açma olasılığı ---
+    # Her oturum açılsaydı beklenen randevu sayısı; hedef bundan azsa bazı günler boş kalır.
+    rebook_factor = 1 + CANCEL_RATE * REBOOK_RATE
+    expected = 0.0
+    for p in plans:
+        for day in work_days:
+            if day.weekday() in p["weekdays"]:
+                past = datetime.combine(day, time(0, 0)) < now
+                occ = p["occupancy"] if past else _future_occupancy((day - now.date()).days)
+                expected += p["n_slots"] * occ * rebook_factor
+    session_prob = min(1.0, ctx.scale["appointments"] / expected)
 
     def booking_time(slot_start, not_before=None):
-        """Randevunun alındığı an: slottan 0-30 gün önce, ama 'bugün'den ve not_before'dan sonra değil."""
-        lo = slot_start - timedelta(days=BOOKING_LEAD_DAYS[1])
+        """Randevunun alındığı an: slottan 0-30 gün önce; 'bugün'den ve not_before'dan sonra değil."""
+        lo = slot_start - timedelta(days=BOOKING_LEAD_DAYS)
         if not_before is not None:
             lo = max(lo, not_before)
         hi = min(slot_start - timedelta(minutes=30), now)
@@ -122,41 +137,33 @@ def generate(ctx):
             return created_at
         return created_at + timedelta(seconds=rng.randint(1, int((hi - created_at).total_seconds())))
 
-    for doctor_id, institution_id, dept_id in ctx.doctors:
-        # --- Doktorun çalışma düzeni ---
-        if dept_id == family_dept:
-            weekdays = {0, 1, 2, 3, 4}
-        else:
-            weekdays = set(rng.sample(range(5), _weighted(rng, DAYS_PER_WEEK)))
-        session_start = {wd: rng.choice(SESSION_STARTS) for wd in weekdays}
-        n_slots = rng.randint(*SLOTS_PER_SESSION)
-        occupancy = rng.uniform(*PAST_OCCUPANCY)
-        base_rate = ctx.no_show_rate_by_department[dept_id]
-        no_show = min(max(base_rate + rng.uniform(-DOCTOR_NO_SHOW_SPREAD, DOCTOR_NO_SHOW_SPREAD), 0.0), 1.0)
+    def new_appointment(pid, slot_id, status, created, cancelled=None):
+        a_id = ctx.next_id("Appointment")
+        ctx.emit("Appointment", (a_id, pid, slot_id, status, fmt_ts(created),
+                                 fmt_ts(cancelled) if cancelled else None))
+        return a_id
 
+    # --- 3. Slotlar ve randevular ---
+    completed = []
+    for p in plans:
+        doctor_id, dept_id = p["doctor_id"], p["dept_id"]
         for day in work_days:
-            if day.weekday() not in weekdays:
+            if day.weekday() not in p["weekdays"] or rng.random() >= session_prob:
                 continue
-            first = datetime.combine(day, session_start[day.weekday()])
-            for k in range(n_slots):
+            first = datetime.combine(day, p["session_start"][day.weekday()])
+            for k in range(p["n_slots"]):
                 s_start = first + timedelta(minutes=SLOT_MINUTES * k)
-                s_end = s_start + timedelta(minutes=SLOT_MINUTES)
-                slot_id = next(slot_ids)
+                slot_id = ctx.next_id("DoctorSchedule")
                 past = s_start < now
-
-                if past:
-                    booked = rng.random() < occupancy
-                else:
-                    days_ahead = (s_start - now).days
-                    booked = rng.random() < max(0.20, 0.95 - 0.02 * days_ahead)
+                occ = p["occupancy"] if past else _future_occupancy((s_start - now).days)
 
                 active = False
-                if booked:
+                if rng.random() < occ:
                     pid = pick_patient(doctor_id, dept_id)
                     created = booking_time(s_start)
                     if rng.random() < CANCEL_RATE:
                         cancelled = cancel_time(created, s_start)
-                        appointments.append((next(appt_ids), pid, slot_id, "IPTAL", _ts(created), _ts(cancelled)))
+                        new_appointment(pid, slot_id, "IPTAL", created, cancelled)
                         if rng.random() < REBOOK_RATE and cancelled < s_start - timedelta(minutes=30):
                             # İptal edilen slot başka bir hastaya yeniden verilir.
                             pid = pick_patient(doctor_id, dept_id, exclude=pid)
@@ -167,43 +174,15 @@ def generate(ctx):
 
                     if active:
                         if past:
-                            status = "GELMEDI" if rng.random() < no_show else "TAMAMLANDI"
+                            status = "GELMEDI" if rng.random() < p["no_show"] else "TAMAMLANDI"
                         else:
                             status = "ALINDI"
-                        a_id = next(appt_ids)
-                        appointments.append((a_id, pid, slot_id, status, _ts(created), None))
+                        a_id = new_appointment(pid, slot_id, status, created)
                         if status == "TAMAMLANDI":
-                            completed.append((a_id, pid, doctor_id, institution_id, s_start))
+                            completed.append((a_id, pid, doctor_id, p["institution_id"], s_start))
 
-                slots.append((slot_id, doctor_id, _ts(s_start), _ts(s_end), "f" if active else "t"))
+                ctx.emit("DoctorSchedule", (slot_id, doctor_id, fmt_ts(s_start),
+                                            fmt_ts(s_start + timedelta(minutes=SLOT_MINUTES)),
+                                            not active))
 
-    _write_csv(ctx.out_dir, "DoctorSchedule",
-               ["slot_id", "doctor_id", "slot_start", "slot_end", "is_available"], slots)
-    _write_csv(ctx.out_dir, "Appointment",
-               ["appointment_id", "patient_id", "slot_id", "status", "created_at", "cancelled_at"], appointments)
-
-    ctx.completed_appointments = completed
-
-    return {"DoctorSchedule": len(slots), "Appointment": len(appointments),
-            "  (TAMAMLANDI)": len(completed)}
-
-
-if __name__ == "__main__":
-    import argparse
-    import random
-    import sys
-    from types import SimpleNamespace
-
-    sys.path.insert(0, os.path.dirname(__file__))
-    import core
-
-    p = argparse.ArgumentParser(description="core + randevu tablolarını üretir (tek başına test için).")
-    p.add_argument("--scale", choices=core.SCALES, default="small")
-    p.add_argument("--out", default=os.path.join(os.path.dirname(__file__), "..", "out"))
-    p.add_argument("--seed", type=int, default=372)
-    a = p.parse_args()
-    ctx = SimpleNamespace(rng=random.Random(a.seed), scale=a.scale, out_dir=a.out)
-    counts = core.generate(ctx)
-    counts.update(generate(ctx))
-    for table, n in counts.items():
-        print(f"{table:<22} {n:>8}")
+    sh["completed_appointments"] = completed

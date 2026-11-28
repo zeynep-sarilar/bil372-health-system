@@ -3,8 +3,6 @@
 CLAUDE.local.md
 
 
-# Üretilen veri (python3 data/gen/... ile yeniden üretilir)
+# Üretilen veri
 data/out/
-
-# Python
 __pycache__/
