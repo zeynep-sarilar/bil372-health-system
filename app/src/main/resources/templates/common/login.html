@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Giriş')}"></head>
+<body>
+<main class="login">
+    <div class="card">
+        <h1>Sağlık Sistemi · Giriş</h1>
+        <div th:replace="~{common/layout :: alerts}"></div>
+        <form class="stack" th:action="@{/login}" method="post">
+            <label>E-posta veya TC kimlik no
+                <input name="username" th:value="${username}" required autofocus>
+            </label>
+            <label>Şifre
+                <input name="password" type="password" required>
+            </label>
+            <button type="submit">Giriş yap</button>
+        </form>
+        <p class="muted">Demo hesapları: admin@demo.test · doktor@demo.test · hasta@demo.test (şifre: Parola123)</p>
+    </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<!--
+  Ortak parçalar. Yeni bir sayfa şu iskeleti kullanır:
+
+  <!DOCTYPE html>
+  <html xmlns:th="http://www.thymeleaf.org" lang="tr">
+  <head th:replace="~{common/layout :: head('Sayfa başlığı')}"></head>
+  <body>
+  <header th:replace="~{common/layout :: header}"></header>
+  <main>
+    <h1>Sayfa başlığı</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+    ...
+  </main>
+  </body>
+  </html>
+-->
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · Sağlık Sistemi'">Sağlık Sistemi</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:fragment="header">
+    <div class="bar">
+        <a class="brand" th:href="@{/}">Sağlık Sistemi</a>
+        <nav th:if="${currentUser != null}">
+            <a th:each="m : ${menu}" th:href="@{${m.url}}" th:text="${m.title}">Menü</a>
+        </nav>
+        <div class="user" th:if="${currentUser != null}">
+            <a th:href="@{/profile}" style="color:#fff"
+               th:text="${currentUser.fullName} + ' (' + ${currentUser.role.label} + ')'">Kullanıcı</a>
+            <form th:action="@{/logout}" method="post"><button class="link" type="submit">Çıkış</button></form>
+        </div>
+    </div>
+</header>
+
+<div th:fragment="alerts">
+    <div class="alert error" th:if="${error != null}" th:text="${error}"></div>
+    <div class="alert success" th:if="${success != null}" th:text="${success}"></div>
+</div>
+</body>
+</html>
