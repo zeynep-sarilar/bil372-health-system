@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Hata')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <div class="card">
+        <h1>Bir hata oluştu</h1>
+        <p th:text="${status} + ' ' + ${error}"></p>
+        <p class="muted">Ayrıntılar uygulamanın konsol çıktısında.</p>
+        <a th:href="@{/}">Ana sayfaya dön</a>
+    </div>
+</main>
+</body>
+</html>

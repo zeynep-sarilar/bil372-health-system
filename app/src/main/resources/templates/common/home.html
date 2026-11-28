@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Ana sayfa')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <h1 th:text="'Hoş geldiniz, ' + ${currentUser.fullName}">Hoş geldiniz</h1>
+    <div class="cards">
+        <a class="card" th:each="m : ${menu}" th:href="@{${m.url}}">
+            <h3 th:text="${m.title}">Menü</h3>
+            <p th:text="${m.description}">Açıklama</p>
+        </a>
+        <a class="card" th:href="@{/profile}">
+            <h3>Profil</h3>
+            <p>Kişisel bilgileri görüntüleme ve güncelleme</p>
+        </a>
+    </div>
+</main>
+</body>
+</html>

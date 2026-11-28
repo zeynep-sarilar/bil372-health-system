@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Profil')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <h1>Profil</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+    <div class="card" style="margin-bottom:16px">
+        <table>
+            <tr><th>TC kimlik no</th><td th:text="${p.tc_no}"></td></tr>
+            <tr><th>Ad Soyad</th><td th:text="${p.first_name} + ' ' + ${p.last_name}"></td></tr>
+            <tr><th>Doğum tarihi</th><td th:text="${p.birth_date}"></td></tr>
+            <tr><th>Cinsiyet</th><td th:text="${p.gender}"></td></tr>
+            <tr><th>Rol</th><td th:text="${p.role}"></td></tr>
+        </table>
+    </div>
+    <div class="card">
+        <h3>İletişim bilgilerini güncelle</h3>
+        <form class="stack" th:action="@{/profile}" method="post">
+            <label>Telefon <input name="phone" th:value="${p.phone}" required></label>
+            <label>E-posta <input name="email" type="email" th:value="${p.email}" required></label>
+            <button type="submit">Kaydet</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>
