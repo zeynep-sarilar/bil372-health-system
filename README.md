@@ -9,7 +9,7 @@ Proje kapsamı ve yol haritası: [docs/ROADMAP.md](docs/ROADMAP.md)
 ## Gereksinimler
 
 - Git
-- PostgreSQL 16 (`psql` dahil)
+- PostgreSQL 16 veya üstü (`psql` dahil)
 - JDK 17 veya üstü
 - Python 3.10 veya üstü (yalnızca veri üretimi için)
 
@@ -41,6 +41,21 @@ psql -U postgres -d bil372 -f db/tests/schema_test.sql
 
 Her satır `OK` ile başlamalı. Test sonunda ROLLBACK yapar, veritabanında iz bırakmaz.
 
+**4. Sentetik veriyi üretin ve yükleyin**
+
+```bash
+python3 data/generate.py --scale small     # geliştirme için küçük veri (saniyeler sürer)
+psql -U postgres -d bil372 -f data/load.sql
+```
+
+- `--scale full` teslim ölçeğidir: büyük tablolarda (Appointment, Visit, Diagnosis, LabResult) en az 250.000 satır.
+- CSV'ler `data/out/` altına yazılır (git'e eklenmez). Seed sabittir, aynı komut hep aynı veriyi üretir.
+- `load.sql` tek transaction'dır: bir hata olursa hiçbir şey yüklenmez. Boş bir veritabanına yükleyin
+  (önce aşağıdaki sıfırlama adımları).
+- Windows'ta `python3` yerine `python` (ya da `py`) yazın.
+- Her modül kendi üreticisini `data/gen/` altında doldurur: `core.py` (kişiler, kurumlar),
+  `appointments.py` (Zeynep), `visits.py` (Delfin), `labs.py` (İpek). Kurallar `data/gen/common.py` başında.
+
 **Veritabanını sıfırlamak için**
 
 ```bash
@@ -57,4 +72,5 @@ psql -U postgres -d bil372 -f db/setup.sql
 | Klasör | İçerik |
 |---|---|
 | `db/` | `00_schema.sql` (tablolar, kısıtlar) · `01_triggers.sql` · `02_indexes.sql` · `setup.sql` (hepsini sırayla çalıştırır) · `tests/` |
+| `data/` | `generate.py` (sentetik veri üretici) · `gen/` (modül başına üreticiler) · `load.sql` (COPY ile toplu yükleme) |
 | `docs/` | Proje tanımı, ara rapor, yol haritası, diyagramlar |
