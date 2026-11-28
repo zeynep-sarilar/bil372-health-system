@@ -2,3 +2,7 @@
 .env
 CLAUDE.local.md
 
+
+# Üretilen veri
+data/out/
+__pycache__/

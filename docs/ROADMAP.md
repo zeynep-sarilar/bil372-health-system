@@ -18,7 +18,7 @@ Kaynaklar: `docs/Proje_Tanimi.pdf` (şartlar), `docs/BIL372_Ara_Rapor1.pdf` (ara
 |---|---|---|
 | Uygulama | **Java 17 + Spring Boot 3 + düz JDBC + Thymeleaf** | ODBC/JDBC şartını birebir karşılar. PostgreSQL JDBC sürücüsü Maven bağımlılığı olarak gelir, ek kurulum gerekmez. Transaction'lar `setAutoCommit(false)` / `commit()` / `rollback()` ile kodda açıkça görünür. |
 | Mimari | 3 katman: Tarayıcı → Spring Boot (sunucu tarafında üretilen HTML) → PostgreSQL | Ayrı frontend derlemesi yok, kurulumu basit. |
-| VTYS | PostgreSQL 16 | Partial index, RLS, `COPY`, window function desteği. |
+| VTYS | PostgreSQL 16 veya üstü (ortak alt sınır) | Partial index, RLS, `COPY`, window function desteği. |
 | Veri üretimi | Python 3 (yalnızca standart kütüphane) → CSV → `COPY` | Ek paket kurulumu yok; `COPY` toplu yükleme şartını karşılar. |
 | İptal edilen slot | `Appointment.slot_id` üzerindeki UNIQUE kaldırılır; yerine `UNIQUE INDEX ... WHERE status <> 'IPTAL'` eklenir | İptal geçmişi korunur, slot yeniden alınabilir. |
 | Özelleştirme (Person.role) | Trigger ile veritabanında denetlenir | Disjoint + total özelleştirme veritabanı tarafından zorlanır. |
@@ -117,6 +117,6 @@ docs/
 ## 6. Kurulum gereksinimleri (herkes)
 
 - Git
-- PostgreSQL 16 (`psql` komutu dahil)
+- PostgreSQL 16 veya üstü (`psql` komutu dahil)
 - JDK 17 veya üstü (Maven kurmaya gerek yok; repoda `mvnw` olacak)
 - Python 3.10 veya üstü (yalnızca veri üretimi için)
