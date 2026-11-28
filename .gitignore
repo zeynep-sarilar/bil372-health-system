@@ -2,3 +2,6 @@
 .env
 CLAUDE.local.md
 
+
+# Üretilen veri (python3 data/gen/... ile yeniden üretilir)
+data/out/
