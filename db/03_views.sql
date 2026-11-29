@@ -25,6 +25,73 @@
 
 -- ---------- Randevu (Zeynep) ----------
 
+-- v_appointment_detail: her randevu tek satırda; tarih/saat, hasta, doktor, poliklinik, kurum.
+-- Kullanan sayfalar: Randevularım (hasta, WHERE patient_id = ?),
+--                    Günlük Randevular (doktor, WHERE doctor_id = ? AND slot_start ...).
+-- Tüm durumlar dahildir (IPTAL dahil); sayfa ihtiyacına göre status ile filtreler.
+-- Kurum ve poliklinik, doktorun şu anki kaydından gelir (Doctor.institution_id). Muayenenin
+-- yapıldığı kurumun tarihsel kaydı Visit.institution_id'dedir.
+CREATE OR REPLACE VIEW v_appointment_detail WITH (security_invoker = true) AS
+SELECT a.appointment_id,
+       a.status,
+       a.created_at,
+       a.cancelled_at,
+       s.slot_id,
+       s.slot_start,
+       s.slot_end,
+       a.patient_id,
+       pp.first_name   AS patient_first_name,
+       pp.last_name    AS patient_last_name,
+       s.doctor_id,
+       d.title         AS doctor_title,
+       dp.first_name   AS doctor_first_name,
+       dp.last_name    AS doctor_last_name,
+       d.department_id,
+       dep.name        AS department_name,
+       d.institution_id,
+       i.name          AS institution_name,
+       i.city,
+       i.district
+FROM Appointment a
+JOIN DoctorSchedule s ON s.slot_id         = a.slot_id
+JOIN Person pp        ON pp.person_id      = a.patient_id
+JOIN Doctor d         ON d.person_id       = s.doctor_id
+JOIN Person dp        ON dp.person_id      = d.person_id
+JOIN Department dep   ON dep.department_id = d.department_id
+JOIN Institution i    ON i.institution_id  = d.institution_id;
+
+-- v_available_slots: alınabilecek slotlar (boş ve gelecekte) + doktor, poliklinik, kurum, il.
+-- Kullanan sayfa: Randevu Al (hasta). Sayfa il / poliklinik / doktor seçimine göre filtreler.
+-- "Boş" bilgisi DoctorSchedule.is_available'dan okunur (bilinçli denormalizasyon:
+-- randevu alma/iptal transaction'larında aktif randevuyla birlikte güncellenir).
+-- "Gelecekte": LOCALTIMESTAMP, slot_start ile aynı tür (saat dilimsiz TIMESTAMP) olduğu
+-- için kullanılır; view her sorgulandığında o anki zamana göre değerlendirilir.
+-- DİKKAT: Bu view yalnızca listeleme içindir. Randevu alırken (TX1) slot, doğrudan
+-- DoctorSchedule tablosunda SELECT ... FOR UPDATE ile kilitlenip is_available yeniden
+-- kontrol edilir; view üzerinden kilitlemek JOIN'deki doktor/kurum satırlarını da kilitlerdi.
+CREATE OR REPLACE VIEW v_available_slots WITH (security_invoker = true) AS
+SELECT s.slot_id,
+       s.slot_start,
+       s.slot_end,
+       s.doctor_id,
+       d.title         AS doctor_title,
+       dp.first_name   AS doctor_first_name,
+       dp.last_name    AS doctor_last_name,
+       d.department_id,
+       dep.name        AS department_name,
+       d.institution_id,
+       i.name          AS institution_name,
+       i.type          AS institution_type,
+       i.city,
+       i.district
+FROM DoctorSchedule s
+JOIN Doctor d       ON d.person_id       = s.doctor_id
+JOIN Person dp      ON dp.person_id      = d.person_id
+JOIN Department dep ON dep.department_id = d.department_id
+JOIN Institution i  ON i.institution_id  = d.institution_id
+WHERE s.is_available
+  AND s.slot_start > LOCALTIMESTAMP;
+
 
 -- ---------- Muayene / Tanı / Reçete (Delfin) ----------
 
