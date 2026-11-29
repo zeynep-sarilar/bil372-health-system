@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Kurum ve Poliklinik Yönetimi')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <style>
+        .row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 10px; align-items: end; }
+        @media (max-width: 860px) { .row { grid-template-columns: 1fr; } }
+        form.inline { display: inline-flex; gap: 6px; margin: 0; align-items: center; }
+        form.inline input { padding: 5px 8px; font-size: .9rem; }
+        button.small { padding: 5px 10px; font-size: .85rem; }
+        button.danger { background: var(--danger); }
+        section { margin-top: 24px; }
+    </style>
+
+    <h1>Kurum ve Poliklinik Yönetimi</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+
+    <section>
+        <div class="card" style="margin-bottom:12px">
+            <h3>Yeni kurum</h3>
+            <form class="row" th:action="@{/admin/institutions}" method="post">
+                <label>Ad <input name="name" required maxlength="150"></label>
+                <label>Tür
+                    <select name="type"><option th:each="t : ${types}" th:value="${t}" th:text="${t}">HASTANE</option></select>
+                </label>
+                <label>İl <input name="city" required maxlength="50"></label>
+                <label>İlçe <input name="district" maxlength="50"></label>
+                <button type="submit">Ekle</button>
+            </form>
+        </div>
+        <table>
+            <thead><tr><th>Kurum</th><th>Tür</th><th>İl / İlçe</th><th>Poliklinik</th><th>Doktor</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="i : ${institutions}">
+                <td th:text="${i.name}"></td>
+                <td th:text="${i.type}"></td>
+                <td th:text="${i.city} + (${i.district} != null ? ' / ' + ${i.district} : '')"></td>
+                <td th:text="${i.department_count}"></td>
+                <td th:text="${i.doctor_count}"></td>
+                <td><a th:href="@{/admin/institutions/{id}(id=${i.institution_id})}">Düzenle</a></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section>
+        <h3>Poliklinikler</h3>
+        <div class="card" style="margin-bottom:12px">
+            <form class="inline" th:action="@{/admin/departments}" method="post">
+                <input name="name" required maxlength="100" placeholder="Yeni poliklinik adı">
+                <button class="small" type="submit">Ekle</button>
+            </form>
+        </div>
+        <table>
+            <thead><tr><th>Poliklinik</th><th>Açık olduğu kurum</th><th>Doktor</th><th>Yeniden adlandır</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="d : ${departments}">
+                <td th:text="${d.name}"></td>
+                <td th:text="${d.institution_count}"></td>
+                <td th:text="${d.doctor_count}"></td>
+                <td>
+                    <form class="inline" th:action="@{/admin/departments/{id}(id=${d.department_id})}" method="post">
+                        <input name="name" th:value="${d.name}" required maxlength="100">
+                        <button class="small" type="submit">Kaydet</button>
+                    </form>
+                </td>
+                <td>
+                    <form class="inline" th:action="@{/admin/departments/{id}/delete(id=${d.department_id})}" method="post"
+                          onsubmit="return confirm('Poliklinik silinsin mi?')">
+                        <button class="small danger" type="submit">Sil</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+</body>
+</html>

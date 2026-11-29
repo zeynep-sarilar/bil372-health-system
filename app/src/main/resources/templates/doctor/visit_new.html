@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Muayene aç')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <h1>Muayene aç</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+
+    <div class="card" style="margin-bottom:16px">
+        <table>
+            <tr><th>Hasta</th><td th:text="${appt.patient_name}"></td></tr>
+            <tr><th>Doğum tarihi / Cinsiyet</th><td th:text="${appt.birth_date} + ' · ' + ${appt.gender}"></td></tr>
+            <tr><th>Kan grubu</th><td th:text="${appt.blood_type}"></td></tr>
+            <tr><th>Randevu</th><td th:text="${#dates.format(appt.slot_start, 'dd.MM.yyyy HH:mm')}"></td></tr>
+            <tr><th>Durum</th><td th:text="${appt.status}"></td></tr>
+        </table>
+    </div>
+
+    <p th:if="${appt.status != 'ALINDI'}" class="alert error">
+        Bu randevunun durumu <b th:text="${appt.status}"></b>; yalnızca ALINDI durumundaki randevu için muayene açılabilir.
+    </p>
+
+    <form th:if="${appt.status == 'ALINDI'}" class="card" th:action="@{/doctor/visits}" method="post">
+        <input type="hidden" name="appointmentId" th:value="${appt.appointment_id}">
+        <div class="stack" style="display:flex;flex-direction:column;gap:12px;max-width:640px">
+            <label>Şikâyet <input name="complaint" maxlength="500"></label>
+            <label>Doktor notu <textarea name="notes" rows="3"></textarea></label>
+        </div>
+        <h3 style="margin-top:16px">Tanılar <span class="muted">(en az bir; ICD-10)</span></h3>
+        <div class="grid-form dx">
+            <span class="head">ICD kodu (katalogdan)</span><span class="head">Not (isteğe bağlı)</span>
+            <th:block th:each="i : ${#numbers.sequence(1, 3)}">
+                <input name="icdCode" list="icd-codes" maxlength="10" placeholder="ör. J06.9">
+                <input name="icdNote" placeholder="ör. Sağ taraf, 3 gündür">
+            </th:block>
+        </div>
+        <datalist th:replace="~{doctor/_dx_datalist :: datalist}"></datalist>
+        <p class="muted">Kaydet'e basınca tek transaction çalışır: randevu kilitlenir, muayene ve tanılar eklenir,
+            randevu TAMAMLANDI yapılır. Bir adım hata verirse hiçbiri kaydedilmez.</p>
+        <button type="submit">Muayeneyi kaydet</button>
+    </form>
+</main>
+</body>
+</html>

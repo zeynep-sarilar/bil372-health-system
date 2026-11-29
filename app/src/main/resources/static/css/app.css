@@ -33,3 +33,19 @@ button.link { background:none; color:#fff; padding:0; text-decoration:underline;
 .alert.success { background: var(--ok-bg); color: var(--primary-2); }
 .login { max-width: 400px; margin: 60px auto; }
 .muted { color: var(--muted); font-size:.9rem; }
+
+/* ---------- Muayene / Reçete (Delfin) ---------- */
+.toolbar { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; margin-bottom:16px; }
+.toolbar form { display:flex; gap:8px; align-items:flex-end; margin:0; }
+.badge { display:inline-block; white-space:nowrap; padding:2px 8px; border-radius:999px; font-size:.78rem; background:#eef2f6; color:var(--muted); }
+.badge.ok { background:var(--ok-bg); color:var(--primary-2); }
+.badge.warn { background:#fff4e5; color:#8a5300; }
+.badge.no { background:var(--danger-bg); color:var(--danger); }
+.section { margin-top:24px; }
+.rx { margin-bottom:16px; }
+.rx table { margin-top:8px; }
+.grid-form { display:grid; gap:8px; align-items:end; }
+.grid-form.dx { grid-template-columns: 140px 1fr; }
+.grid-form.items { grid-template-columns: 2fr 1fr 1fr 110px; }
+.grid-form .head { font-size:.8rem; color:var(--muted); }
+.pager { display:flex; gap:12px; margin-top:12px; align-items:center; }

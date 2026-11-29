@@ -1,0 +1,202 @@
+Pager usage is off.
+=================== 1) İNDEKSLİ ===================
+idx_visit_doctor_date ON Visit (doctor_id, visit_date)
+idx_prescription_visit ON Prescription (visit_id)
+                                                                                        QUERY PLAN                                                                                         
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=13703.84..13703.85 rows=1 width=118) (actual time=146.113..147.196 rows=20 loops=1)
+   Sort Key: ((SubPlan 2)) DESC, (concat_ws(' '::text, d.title, p.first_name, p.last_name))
+   Sort Method: quicksort  Memory: 27kB
+   Buffers: shared hit=48602
+   CTE department_rx
+     ->  Finalize GroupAggregate  (cost=10876.07..10878.24 rows=15 width=36) (actual time=116.637..117.730 rows=15 loops=1)
+           Group Key: d2.department_id
+           Buffers: shared hit=3922
+           ->  Gather Merge  (cost=10876.07..10877.79 rows=15 width=20) (actual time=116.623..117.704 rows=30 loops=1)
+                 Workers Planned: 1
+                 Workers Launched: 1
+                 Buffers: shared hit=3922
+                 ->  Sort  (cost=9876.06..9876.09 rows=15 width=20) (actual time=114.597..114.604 rows=15 loops=2)
+                       Sort Key: d2.department_id
+                       Sort Method: quicksort  Memory: 25kB
+                       Buffers: shared hit=3922
+                       Worker 0:  Sort Method: quicksort  Memory: 25kB
+                       ->  Partial HashAggregate  (cost=9875.61..9875.76 rows=15 width=20) (actual time=114.563..114.571 rows=15 loops=2)
+                             Group Key: d2.department_id
+                             Batches: 1  Memory Usage: 24kB
+                             Buffers: shared hit=3915
+                             Worker 0:  Batches: 1  Memory Usage: 24kB
+                             ->  Parallel Hash Left Join  (cost=2831.13..8716.10 rows=154602 width=8) (actual time=22.343..97.329 rows=131412 loops=2)
+                                   Hash Cond: (v2.visit_id = pr_1.visit_id)
+                                   Buffers: shared hit=3915
+                                   ->  Hash Join  (cost=13.00..4849.16 rows=154602 width=8) (actual time=0.157..36.739 rows=131412 loops=2)
+                                         Hash Cond: (v2.doctor_id = d2.person_id)
+                                         Buffers: shared hit=2888
+                                         ->  Parallel Seq Scan on visit v2  (cost=0.00..4426.02 rows=154602 width=8) (actual time=0.009..12.728 rows=131412 loops=2)
+                                               Buffers: shared hit=2880
+                                         ->  Hash  (cost=8.00..8.00 rows=400 width=8) (actual time=0.122..0.122 rows=400 loops=2)
+                                               Buckets: 1024  Batches: 1  Memory Usage: 24kB
+                                               Buffers: shared hit=8
+                                               ->  Seq Scan on doctor d2  (cost=0.00..8.00 rows=400 width=8) (actual time=0.018..0.062 rows=400 loops=2)
+                                                     Buffers: shared hit=8
+                                   ->  Parallel Hash  (cost=1821.39..1821.39 rows=79739 width=8) (actual time=21.537..21.538 rows=67778 loops=2)
+                                         Buckets: 262144  Batches: 1  Memory Usage: 7360kB
+                                         Buffers: shared hit=1024
+                                         ->  Parallel Seq Scan on prescription pr_1  (cost=0.00..1821.39 rows=79739 width=8) (actual time=0.008..7.130 rows=67778 loops=2)
+                                               Buffers: shared hit=1024
+   ->  Nested Loop Left Join  (cost=1.01..2825.59 rows=1 width=118) (actual time=118.208..146.080 rows=20 loops=1)
+         Join Filter: (drx.department_id = d.department_id)
+         Rows Removed by Join Filter: 280
+         Buffers: shared hit=46800
+         ->  Nested Loop  (cost=1.01..1234.85 rows=1 width=71) (actual time=0.970..22.417 rows=20 loops=1)
+               Join Filter: (i.institution_id = d.institution_id)
+               Rows Removed by Join Filter: 153
+               Buffers: shared hit=36609
+               ->  Nested Loop  (cost=1.01..1233.29 rows=1 width=46) (actual time=0.966..22.362 rows=20 loops=1)
+                     Join Filter: (dep.department_id = d.department_id)
+                     Rows Removed by Join Filter: 126
+                     Buffers: shared hit=36589
+                     ->  Nested Loop  (cost=1.01..1231.95 rows=1 width=33) (actual time=0.954..22.274 rows=20 loops=1)
+                           Buffers: shared hit=36569
+                           ->  Nested Loop Anti Join  (cost=0.72..1226.42 rows=1 width=20) (actual time=0.939..22.188 rows=20 loops=1)
+                                 Buffers: shared hit=36509
+                                 ->  Seq Scan on doctor d  (cost=0.00..8.00 rows=400 width=20) (actual time=0.005..0.047 rows=400 loops=1)
+                                       Buffers: shared hit=4
+                                 ->  Nested Loop  (cost=0.72..276.55 rows=339 width=4) (actual time=0.055..0.055 rows=1 loops=400)
+                                       Buffers: shared hit=36505
+                                       ->  Index Scan using idx_visit_doctor_date on visit v  (cost=0.42..50.70 rows=657 width=8) (actual time=0.005..0.021 rows=33 loops=400)
+                                             Index Cond: (doctor_id = d.person_id)
+                                             Buffers: shared hit=9905
+                                       ->  Index Only Scan using idx_prescription_visit on prescription pr  (cost=0.29..0.33 rows=1 width=4) (actual time=0.001..0.001 rows=0 loops=13110)
+                                             Index Cond: (visit_id = v.visit_id)
+                                             Heap Fetches: 380
+                                             Buffers: shared hit=26600
+                           ->  Index Scan using person_pkey on person p  (cost=0.29..5.54 rows=1 width=17) (actual time=0.003..0.003 rows=1 loops=20)
+                                 Index Cond: (person_id = d.person_id)
+                                 Buffers: shared hit=60
+                     ->  Seq Scan on department dep  (cost=0.00..1.15 rows=15 width=17) (actual time=0.001..0.001 rows=7 loops=20)
+                           Buffers: shared hit=20
+               ->  Seq Scan on institution i  (cost=0.00..1.25 rows=25 width=33) (actual time=0.001..0.001 rows=9 loops=20)
+                     Buffers: shared hit=20
+         ->  CTE Scan on department_rx drx  (cost=0.00..0.30 rows=15 width=36) (actual time=5.832..5.835 rows=15 loops=20)
+               Buffers: shared hit=2120
+         SubPlan 2
+           ->  Aggregate  (cost=1590.24..1590.25 rows=1 width=8) (actual time=0.343..0.343 rows=1 loops=20)
+                 Buffers: shared hit=8071
+                 ->  Bitmap Heap Scan on visit v_1  (cost=21.51..1588.60 rows=657 width=0) (actual time=0.084..0.304 rows=613 loops=20)
+                       Recheck Cond: (doctor_id = d.person_id)
+                       Heap Blocks: exact=7963
+                       Buffers: shared hit=8071
+                       ->  Bitmap Index Scan on idx_visit_doctor_date  (cost=0.00..21.35 rows=657 width=0) (actual time=0.042..0.042 rows=613 loops=20)
+                             Index Cond: (doctor_id = d.person_id)
+                             Buffers: shared hit=108
+ Planning:
+   Buffers: shared hit=70
+ Planning Time: 1.224 ms
+ Execution Time: 147.312 ms
+(90 rows)
+
+BEGIN
+DROP INDEX
+DROP INDEX
+=================== 2) İNDEKSSİZ ==================
+                                                                                       QUERY PLAN                                                                                        
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=27153.90..27153.90 rows=1 width=118) (actual time=572.297..574.498 rows=20 loops=1)
+   Sort Key: ((SubPlan 2)) DESC, (concat_ws(' '::text, d.title, p.first_name, p.last_name))
+   Sort Method: quicksort  Memory: 27kB
+   Buffers: shared hit=65571
+   CTE department_rx
+     ->  Finalize GroupAggregate  (cost=10876.07..10878.24 rows=15 width=36) (actual time=117.240..118.449 rows=15 loops=1)
+           Group Key: d2.department_id
+           Buffers: shared hit=3922
+           ->  Gather Merge  (cost=10876.07..10877.79 rows=15 width=20) (actual time=117.227..118.412 rows=30 loops=1)
+                 Workers Planned: 1
+                 Workers Launched: 1
+                 Buffers: shared hit=3922
+                 ->  Sort  (cost=9876.06..9876.09 rows=15 width=20) (actual time=115.126..115.142 rows=15 loops=2)
+                       Sort Key: d2.department_id
+                       Sort Method: quicksort  Memory: 25kB
+                       Buffers: shared hit=3922
+                       Worker 0:  Sort Method: quicksort  Memory: 25kB
+                       ->  Partial HashAggregate  (cost=9875.61..9875.76 rows=15 width=20) (actual time=115.073..115.089 rows=15 loops=2)
+                             Group Key: d2.department_id
+                             Batches: 1  Memory Usage: 24kB
+                             Buffers: shared hit=3915
+                             Worker 0:  Batches: 1  Memory Usage: 24kB
+                             ->  Parallel Hash Left Join  (cost=2831.13..8716.10 rows=154602 width=8) (actual time=21.440..98.377 rows=131412 loops=2)
+                                   Hash Cond: (v2.visit_id = pr_1.visit_id)
+                                   Buffers: shared hit=3915
+                                   ->  Hash Join  (cost=13.00..4849.16 rows=154602 width=8) (actual time=0.133..39.787 rows=131412 loops=2)
+                                         Hash Cond: (v2.doctor_id = d2.person_id)
+                                         Buffers: shared hit=2888
+                                         ->  Parallel Seq Scan on visit v2  (cost=0.00..4426.02 rows=154602 width=8) (actual time=0.008..13.846 rows=131412 loops=2)
+                                               Buffers: shared hit=2880
+                                         ->  Hash  (cost=8.00..8.00 rows=400 width=8) (actual time=0.109..0.110 rows=400 loops=2)
+                                               Buckets: 1024  Batches: 1  Memory Usage: 24kB
+                                               Buffers: shared hit=8
+                                               ->  Seq Scan on doctor d2  (cost=0.00..8.00 rows=400 width=8) (actual time=0.017..0.057 rows=400 loops=2)
+                                                     Buffers: shared hit=8
+                                   ->  Parallel Hash  (cost=1821.39..1821.39 rows=79739 width=8) (actual time=20.687..20.688 rows=67778 loops=2)
+                                         Buckets: 262144  Batches: 1  Memory Usage: 7360kB
+                                         Buffers: shared hit=1024
+                                         ->  Parallel Seq Scan on prescription pr_1  (cost=0.00..1821.39 rows=79739 width=8) (actual time=0.008..6.710 rows=67778 loops=2)
+                                               Buffers: shared hit=1024
+   ->  Nested Loop  (cost=3865.68..16275.65 rows=1 width=118) (actual time=225.018..573.248 rows=20 loops=1)
+         Buffers: shared hit=63558
+         ->  Nested Loop  (cost=3865.54..10108.50 rows=1 width=74) (actual time=196.852..198.298 rows=20 loops=1)
+               Buffers: shared hit=5918
+               ->  Nested Loop Left Join  (cost=3865.41..10108.31 rows=1 width=65) (actual time=196.824..198.052 rows=20 loops=1)
+                     Join Filter: (drx.department_id = d.department_id)
+                     Rows Removed by Join Filter: 280
+                     Buffers: shared hit=5878
+                     ->  Gather  (cost=3865.41..10107.83 rows=1 width=33) (actual time=79.566..80.613 rows=20 loops=1)
+                           Workers Planned: 1
+                           Workers Launched: 1
+                           Buffers: shared hit=3969
+                           ->  Parallel Hash Right Anti Join  (cost=2865.41..9107.73 rows=1 width=33) (actual time=77.348..77.362 rows=10 loops=2)
+                                 Hash Cond: (v.doctor_id = d.person_id)
+                                 Buffers: shared hit=3969
+                                 ->  Parallel Hash Join  (cost=2818.13..8292.96 rows=79739 width=4) (actual time=20.293..68.280 rows=67778 loops=2)
+                                       Hash Cond: (v.visit_id = pr.visit_id)
+                                       Buffers: shared hit=3904
+                                       ->  Parallel Seq Scan on visit v  (cost=0.00..4426.02 rows=154602 width=8) (actual time=0.008..14.119 rows=131412 loops=2)
+                                             Buffers: shared hit=2880
+                                       ->  Parallel Hash  (cost=1821.39..1821.39 rows=79739 width=4) (actual time=19.699..19.701 rows=67778 loops=2)
+                                             Buckets: 262144  Batches: 1  Memory Usage: 7392kB
+                                             Buffers: shared hit=1024
+                                             ->  Parallel Seq Scan on prescription pr  (cost=0.00..1821.39 rows=79739 width=4) (actual time=0.007..6.630 rows=67778 loops=2)
+                                                   Buffers: shared hit=1024
+                                 ->  Parallel Hash  (cost=44.34..44.34 rows=235 width=33) (actual time=0.236..0.237 rows=200 loops=2)
+                                       Buckets: 1024  Batches: 1  Memory Usage: 40kB
+                                       Buffers: shared hit=18
+                                       ->  Merge Join  (cost=0.69..44.34 rows=235 width=33) (actual time=0.166..0.370 rows=400 loops=1)
+                                             Merge Cond: (p.person_id = d.person_id)
+                                             Buffers: shared hit=18
+                                             ->  Parallel Index Scan using person_pkey on person p  (cost=0.29..2944.64 rows=35532 width=17) (actual time=0.007..0.064 rows=406 loops=1)
+                                                   Buffers: shared hit=14
+                                             ->  Index Scan using doctor_pkey on doctor d  (cost=0.15..21.15 rows=400 width=20) (actual time=0.010..0.052 rows=400 loops=1)
+                                                   Buffers: shared hit=4
+                     ->  CTE Scan on department_rx drx  (cost=0.00..0.30 rows=15 width=36) (actual time=5.863..5.867 rows=15 loops=20)
+                           Buffers: shared hit=1909
+               ->  Index Scan using department_pkey on department dep  (cost=0.14..0.18 rows=1 width=17) (actual time=0.008..0.008 rows=1 loops=20)
+                     Index Cond: (department_id = d.department_id)
+                     Buffers: shared hit=40
+         ->  Index Scan using institution_pkey on institution i  (cost=0.14..0.18 rows=1 width=33) (actual time=0.003..0.003 rows=1 loops=20)
+               Index Cond: (institution_id = d.institution_id)
+               Buffers: shared hit=40
+         SubPlan 2
+           ->  Aggregate  (cost=6166.94..6166.95 rows=1 width=8) (actual time=18.733..18.733 rows=1 loops=20)
+                 Buffers: shared hit=57600
+                 ->  Seq Scan on visit v_1  (cost=0.00..6165.30 rows=657 width=0) (actual time=0.113..18.674 rows=613 loops=20)
+                       Filter: (doctor_id = d.person_id)
+                       Rows Removed by Filter: 262211
+                       Buffers: shared hit=57600
+ Planning:
+   Buffers: shared hit=56
+ Planning Time: 1.003 ms
+ Execution Time: 574.596 ms
+(94 rows)
+
+ROLLBACK
+İndeksler geri alındı (ROLLBACK).

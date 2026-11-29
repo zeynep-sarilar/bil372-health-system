@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Reçete Yaz')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <h1>Reçete Yaz</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+    <p class="muted">Reçete bir muayeneye bağlıdır. Önce muayeneyi seçin (son 15 muayeneniz):</p>
+    <table>
+        <tr><th>Tarih</th><th>Hasta</th><th>Tanılar</th><th>Reçete</th><th></th></tr>
+        <tr th:each="v : ${visits}">
+            <td th:text="${#dates.format(v.visit_date, 'dd.MM.yyyy HH:mm')}"></td>
+            <td th:text="${v.patient_name}"></td>
+            <td th:text="${v.diagnoses}"></td>
+            <td th:text="${v.prescription_count}"></td>
+            <td><a class="btn" th:href="@{/doctor/prescriptions/new(visitId=${v.visit_id})}">Seç</a></td>
+        </tr>
+    </table>
+</main>
+</body>
+</html>

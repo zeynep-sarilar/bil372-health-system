@@ -77,7 +77,7 @@ docs/
 
 | | **Zeynep: Randevu** | **Delfin: Muayene · Tanı · Reçete** | **İpek: Tahlil · Paylaşım · Güvenlik** |
 |---|---|---|---|
-| Tablolar | Person, Patient, Doctor, Admin, Institution, Department, InstitutionDepartment, DoctorSchedule, Appointment | Visit, Diagnosis, Medicine, Prescription, PrescriptionItem | LabTest, LabResult, DataShare |
+| Tablolar | Person, Patient, Doctor, Admin, Institution, Department, InstitutionDepartment, DoctorSchedule, Appointment | Visit, IcdCode, Diagnosis, Medicine, Prescription, PrescriptionItem | LabTest, LabResult, DataShare |
 | Veritabanı | Özelleştirme trigger'ı, partial unique index, randevu CHECK'leri; randevu/slot indeksleri; randevu view'ları | Visit tutarlılık trigger'ı, reçete kısıtları; muayene/tanı indeksleri; geçmiş view'ları | `04_roles.sql` (GRANT/REVOKE + RLS); tahlil CHECK'leri; tahlil indeksleri; rol view'ları |
 | Analitik sorgular | Q1: doktor başına aylık randevu + `RANK()` · Q2: GELMEDI oranı %20'yi geçen poliklinikler | Q3: hiç reçete yazmamış doktorlar (subquery) | Q4: referans dışı tahlil sonuçları · Q5: son 30 günde izin alan doktorlar + `RANK()` |
 | Veri üretimi | `gen/core.py`, `gen/appointments.py` (poliklinik bazında değişen GELMEDI oranı) | `gen/visits.py` (TAMAMLANDI randevulardan), ilaç ve reçeteler (bazı doktorlar hiç reçete yazmaz) | `gen/labs.py` (bir kısmı referans dışı), DataShare |

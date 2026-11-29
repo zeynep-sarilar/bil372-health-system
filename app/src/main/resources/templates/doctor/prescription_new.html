@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Reçete Yaz')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <h1>Reçete Yaz</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+
+    <div class="card" style="margin-bottom:16px">
+        <table>
+            <tr><th>Hasta</th><td th:text="${visit.patient_name}"></td></tr>
+            <tr><th>Muayene</th><td>
+                <a th:href="@{/doctor/visits/{id}(id=${visit.visit_id})}"
+                   th:text="'#' + ${visit.visit_id} + ' · ' + ${#dates.format(visit.visit_date, 'dd.MM.yyyy HH:mm')}"></a></td></tr>
+            <tr><th>Tanılar</th><td>
+                <div th:each="d : ${diagnoses}" th:text="${d.icd_code} + ' ' + ${d.name}"></div></td></tr>
+        </table>
+    </div>
+
+    <form class="card" th:action="@{/doctor/prescriptions}" method="post">
+        <input type="hidden" name="visitId" th:value="${visit.visit_id}">
+        <div class="grid-form items">
+            <span class="head">İlaç</span><span class="head">Doz</span><span class="head">Sıklık</span><span class="head">Süre (gün)</span>
+            <th:block th:each="i : ${#numbers.sequence(1, rows)}">
+                <select name="medicineId">
+                    <option value="">— ilaç seçin —</option>
+                    <option th:each="m : ${medicines}" th:value="${m.medicine_id}"
+                            th:text="${m.name} + ' (' + ${m.active_ingredient} + ')'"></option>
+                </select>
+                <input name="dose" placeholder="1 adet">
+                <select name="frequency">
+                    <option>Günde 1 kez</option><option>Günde 2 kez</option><option>Günde 3 kez</option>
+                    <option>Sabah-akşam</option><option>Gerektiğinde</option>
+                </select>
+                <input name="durationDays" type="number" placeholder="7">
+            </th:block>
+        </div>
+        <p class="muted">Reçete ve tüm ilaçları tek transaction'da yazılır (TX3). Aynı ilaç iki kez seçilirse ya da hiç ilaç
+            seçilmezse veritabanı hata verir ve reçetenin tamamı geri alınır (ROLLBACK).</p>
+        <button type="submit">Reçeteyi kaydet</button>
+    </form>
+</main>
+</body>
+</html>
