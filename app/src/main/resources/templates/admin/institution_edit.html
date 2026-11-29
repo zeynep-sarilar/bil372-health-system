@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Kurum düzenle')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <style>
+        form.inline { display: inline; margin: 0; }
+        button.small { padding: 5px 10px; font-size: .85rem; }
+        button.danger { background: var(--danger); }
+        .cols { display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px; }
+        @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
+    </style>
+
+    <p><a th:href="@{/admin/institutions}">← Kurum ve Poliklinik Yönetimi</a></p>
+    <h1 th:text="${inst.name}">Kurum</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+
+    <div class="cols">
+        <div class="card">
+            <h3>Kurum bilgileri</h3>
+            <form class="stack" th:action="@{/admin/institutions/{id}(id=${inst.institution_id})}" method="post">
+                <label>Ad <input name="name" th:value="${inst.name}" required maxlength="150"></label>
+                <label>Tür
+                    <select name="type">
+                        <option th:each="t : ${types}" th:value="${t}" th:text="${t}" th:selected="${t == inst.type}">HASTANE</option>
+                    </select>
+                </label>
+                <label>İl <input name="city" th:value="${inst.city}" required maxlength="50"></label>
+                <label>İlçe <input name="district" th:value="${inst.district}" maxlength="50"></label>
+                <button type="submit">Kaydet</button>
+            </form>
+            <form th:action="@{/admin/institutions/{id}/delete(id=${inst.institution_id})}" method="post" style="margin-top:16px"
+                  onsubmit="return confirm('Kurum silinsin mi? Doktoru ya da muayene kaydı olan kurum silinemez.')">
+                <button class="danger" type="submit">Kurumu sil</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3>Poliklinikler</h3>
+            <p class="muted" style="margin-bottom:8px">Doktoru olan poliklinik kurumdan kaldırılamaz.</p>
+            <table>
+                <thead><tr><th>Poliklinik</th><th>Bu kurumda</th><th>Doktor</th><th></th></tr></thead>
+                <tbody>
+                <tr th:each="d : ${departments}">
+                    <td th:text="${d.name}"></td>
+                    <td th:text="${d.linked} ? 'Açık' : '—'"></td>
+                    <td th:text="${d.doctor_count}"></td>
+                    <td>
+                        <form class="inline" th:action="@{/admin/institutions/{id}/departments(id=${inst.institution_id})}" method="post">
+                            <input type="hidden" name="departmentId" th:value="${d.department_id}">
+                            <input type="hidden" name="action" th:value="${d.linked} ? 'remove' : 'add'">
+                            <button class="small" th:classappend="${d.linked} ? 'danger'" type="submit"
+                                    th:text="${d.linked} ? 'Kaldır' : 'Ekle'">Ekle</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>
