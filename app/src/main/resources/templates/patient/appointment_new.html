@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Randevu Al')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <style>
+        .search { display: grid; grid-template-columns: 1fr 1fr 1.5fr auto; gap: 12px; align-items: end; }
+        @media (max-width: 760px) { .search { grid-template-columns: 1fr; } }
+        form.inline { display: inline; margin: 0; }
+        button.small { padding: 5px 12px; font-size: .85rem; }
+    </style>
+
+    <h1>Randevu Al</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+
+    <div class="card" style="margin-bottom:16px">
+        <p class="muted" style="margin-bottom:12px">
+            Önce il ve polikliniği seçin. Doktor seçmezseniz o ildeki tüm doktorların boş saatleri listelenir.
+        </p>
+        <!-- GET formu: seçimler adres çubuğunda kalır, sayfa yenilenince kaybolmaz.
+             İl ya da poliklinik değişince form kendini gönderir (sonraki kutu ona göre dolar). -->
+        <form class="search" th:action="@{/patient/appointments/new}" method="get">
+            <label>İl
+                <select name="city" onchange="this.form.departmentId.value=''; this.form.doctorId.value=''; this.form.submit()">
+                    <option value="">İl seçin…</option>
+                    <option th:each="c : ${cities}" th:value="${c.city}" th:text="${c.city}"
+                            th:selected="${c.city == city}">İl</option>
+                </select>
+            </label>
+            <label>Poliklinik
+                <select name="departmentId" th:disabled="${city == null}" onchange="this.form.doctorId.value=''; this.form.submit()">
+                    <option value="">Poliklinik seçin…</option>
+                    <option th:each="d : ${departments}" th:value="${d.department_id}" th:text="${d.name}"
+                            th:selected="${d.department_id == departmentId}">Poliklinik</option>
+                </select>
+            </label>
+            <label>Doktor (isteğe bağlı)
+                <select name="doctorId" th:disabled="${departmentId == null}">
+                    <option value="">Tüm doktorlar</option>
+                    <option th:each="d : ${doctors}" th:value="${d.person_id}"
+                            th:text="${d.title} + ' ' + ${d.first_name} + ' ' + ${d.last_name} + ' — ' + ${d.institution_name}"
+                            th:selected="${d.person_id == doctorId}">Doktor</option>
+                </select>
+            </label>
+            <button type="submit" th:disabled="${departmentId == null}">Boş saatleri göster</button>
+        </form>
+    </div>
+
+    <div th:if="${slots != null}">
+        <p th:if="${#lists.isEmpty(slots)}">Bu seçim için boş randevu saati bulunamadı.</p>
+        <div th:unless="${#lists.isEmpty(slots)}">
+            <p class="muted" th:text="'En yakın ' + ${#lists.size(slots)} + ' boş saat'
+                    + (${#lists.size(slots) == slotLimit} ? ' (ilk ' + ${slotLimit} + ' gösteriliyor; doktor seçerek daraltabilirsiniz).' : '.')"></p>
+            <table>
+                <tr><th>Tarih</th><th>Saat</th><th>Doktor</th><th>Kurum</th><th></th></tr>
+                <tr th:each="s : ${slots}">
+                    <td th:text="${#dates.format(s.slot_start, 'dd.MM.yyyy EEEE')}"></td>
+                    <td th:text="${#dates.format(s.slot_start, 'HH:mm')} + '–' + ${#dates.format(s.slot_end, 'HH:mm')}"></td>
+                    <td th:text="${s.doctor_title} + ' ' + ${s.doctor_first_name} + ' ' + ${s.doctor_last_name}"></td>
+                    <td><span th:text="${s.institution_name}"></span><br>
+                        <span class="muted" th:text="${s.district}"></span></td>
+                    <td>
+                        <!-- Tarih data-when'de: Thymeleaf, on* özniteliklerine metin yerleştirmeye izin vermez -->
+                        <form class="inline" th:action="@{/patient/appointments}" method="post"
+                              th:data-when="${#dates.format(s.slot_start, 'dd.MM.yyyy HH:mm')}"
+                              onsubmit="return confirm(this.dataset.when + ' için randevu alınsın mı?')">
+                            <input type="hidden" name="slotId" th:value="${s.slot_id}">
+                            <button class="small" type="submit">Randevu al</button>
+                        </form>
+                    </td>
+                </tr>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

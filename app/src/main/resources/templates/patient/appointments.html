@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Randevularım')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <style>
+        form.inline { display: inline; margin: 0; }
+        button.small { padding: 5px 10px; font-size: .85rem; background: var(--danger); }
+    </style>
+
+    <h1>Randevularım</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+    <p><a class="btn" th:href="@{/patient/appointments/new}">Yeni randevu al</a></p>
+
+    <h3>Gelecek randevular</h3>
+    <p th:if="${#lists.isEmpty(upcoming)}" class="muted">Gelecek randevunuz yok.</p>
+    <table th:unless="${#lists.isEmpty(upcoming)}">
+        <tr><th>Tarih</th><th>Doktor</th><th>Poliklinik / Kurum</th><th></th></tr>
+        <tr th:each="a : ${upcoming}">
+            <td th:text="${#dates.format(a.slot_start, 'dd.MM.yyyy EEEE HH:mm')}"></td>
+            <td th:text="${a.doctor_title} + ' ' + ${a.doctor_first_name} + ' ' + ${a.doctor_last_name}"></td>
+            <td><span th:text="${a.department_name}"></span><br>
+                <span class="muted" th:text="${a.institution_name} + ' (' + ${a.city} + ')'"></span></td>
+            <td>
+                <form class="inline" th:action="@{/patient/appointments/{id}/cancel(id=${a.appointment_id})}" method="post"
+                      onsubmit="return confirm('Bu randevuyu iptal etmek istediğinize emin misiniz?')">
+                    <button class="small" type="submit">İptal et</button>
+                </form>
+            </td>
+        </tr>
+    </table>
+
+    <h3 class="section">Geçmiş ve iptal edilen randevular</h3>
+    <p th:if="${#lists.isEmpty(past)}" class="muted">Kayıt yok.</p>
+    <table th:unless="${#lists.isEmpty(past)}">
+        <tr><th>Tarih</th><th>Doktor</th><th>Poliklinik / Kurum</th><th>Durum</th></tr>
+        <tr th:each="a : ${past}">
+            <td th:text="${#dates.format(a.slot_start, 'dd.MM.yyyy HH:mm')}"></td>
+            <td th:text="${a.doctor_title} + ' ' + ${a.doctor_first_name} + ' ' + ${a.doctor_last_name}"></td>
+            <td><span th:text="${a.department_name}"></span><br>
+                <span class="muted" th:text="${a.institution_name} + ' (' + ${a.city} + ')'"></span></td>
+            <td th:switch="${a.status}">
+                <span th:case="'TAMAMLANDI'" class="badge ok">Tamamlandı</span>
+                <span th:case="'GELMEDI'" class="badge no">Gelinmedi</span>
+                <span th:case="'IPTAL'" class="badge"
+                      th:text="'İptal (' + ${#dates.format(a.cancelled_at, 'dd.MM.yyyy')} + ')'">İptal</span>
+                <!-- Saati geçmiş ama doktorun henüz işaretlemediği randevu -->
+                <span th:case="'ALINDI'" class="badge warn">İşaretlenmedi</span>
+            </td>
+        </tr>
+    </table>
+    <p class="muted" th:if="${#lists.size(past) == pastLimit}" th:text="'Son ' + ${pastLimit} + ' kayıt gösteriliyor.'"></p>
+</main>
+</body>
+</html>

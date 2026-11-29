@@ -141,6 +141,18 @@ Yönetici → Raporlar ekranı `db/queries/q*.sql` dosyalarını okuyup olduğu 
 sorgu dosyası eklendiğinde ekranda kendiliğinden görünür (uygulama `app/` ya da repo kökünden başlatılabilir).
 Henüz yazılmamış menü sayfaları "yapım aşamasında" sayfası ve modül sahibini gösterir.
 
+**TX1 eşzamanlılık demosu.** Uygulama çalışırken başka bir terminalde (repo kökünden):
+
+```bash
+python3 app/demo/tx1_concurrency.py                # 5 hasta aynı boş slota aynı anda randevu almaya çalışır
+python3 app/demo/tx1_concurrency.py --patients 10  # Windows: python app/demo/tx1_concurrency.py
+```
+
+Beklenen: 1 COMMIT, geri kalanı ROLLBACK ("Bu saat az önce başka bir hasta tarafından alındı");
+betik sonucu veritabanından doğrular, ardından oluşan randevuyu TX2 ile iptal eder (`--keep` ile
+bırakılır). Slot seçimi ve doğrulama için `psql` kullanılır (`--db`, varsayılan `bil372`; gerekirse
+`PGUSER=postgres`).
+
 ### Yeni sayfa eklerken
 
 - Kalıp: `app/src/main/java/.../common/ProfileController.java` (okuma `tx.read`, yazma `tx.run`, hata mesajı `SqlErrors`).
