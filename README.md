@@ -110,6 +110,8 @@ cd app
    `admin@demo.test` · `doktor@demo.test` · `hasta@demo.test`. TC kimlik no ile de giriş yapılabilir.
 
 Konsolda her transaction için `BEGIN` / `COMMIT` / `ROLLBACK` satırları görünür.
+Yönetici → Raporlar ekranı `db/queries/q*.sql` dosyalarını okuyup olduğu gibi çalıştırır; yeni bir
+sorgu dosyası eklendiğinde ekranda kendiliğinden görünür (uygulama `app/` ya da repo kökünden başlatılabilir).
 Henüz yazılmamış menü sayfaları "yapım aşamasında" sayfası ve modül sahibini gösterir.
 
 ### Yeni sayfa eklerken
@@ -119,6 +121,8 @@ Henüz yazılmamış menü sayfaları "yapım aşamasında" sayfası ve modül s
 - Çok tablolu işlemler `tx.run("İşlem adı", conn -> { ... })` içinde yapılır: hata olursa ROLLBACK otomatik.
   Kullanıcıya gösterilecek iş kuralı hataları için `throw new UserException("...")`.
 - Her sorgu `PreparedStatement` ile, parametreler `?` ile verilir. Kullanıcı girdisi SQL metnine eklenmez.
+- Sorgu sonucunu şablona satır listesi olarak vermek için `common/Rows.java`:
+  `model.addAttribute("rows", Rows.list(ps))`, şablonda `${row.sutun_adi}`.
 - Şablonlar `templates/{patient,doctor,admin}/` altında, ortak başlık için `common/layout.html`'deki iskeleti kopyalayın.
 
 ## Klasörler
