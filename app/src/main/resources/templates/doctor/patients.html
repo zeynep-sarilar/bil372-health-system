@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Hasta Kayıtları')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <h1>Hasta Kayıtları</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+    <p class="muted" style="margin-bottom:12px">
+        Size şu an geçerli bir veri paylaşım izni vermiş hastalar. Her hastanın yalnızca izin
+        verdiği kapsamdaki kayıtlarını görebilirsiniz; izin süresi dolduğunda ya da hasta izni
+        geri aldığında hasta bu listeden çıkar.
+    </p>
+    <table>
+        <thead><tr><th>Hasta</th><th>İzin kapsamı</th><th>İlk izin</th><th>Bitiş</th><th></th></tr></thead>
+        <tbody>
+        <tr th:each="p : ${patients}">
+            <td th:text="${p.patient_first_name} + ' ' + ${p.patient_last_name}"></td>
+            <td th:text="${p.scopes}"></td>
+            <td th:text="${#dates.format(p.first_granted, 'dd.MM.yyyy')}"></td>
+            <td th:text="${#dates.format(p.last_expires, 'dd.MM.yyyy')}"></td>
+            <td><a th:href="@{/doctor/patients/{id}(id=${p.patient_id})}">Kayıtları gör</a></td>
+        </tr>
+        <tr th:if="${patients.isEmpty()}"><td colspan="5" class="muted">Şu an size izin vermiş bir hasta yok.</td></tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>
