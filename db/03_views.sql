@@ -124,3 +124,75 @@ LEFT JOIN Person pp     ON pp.person_id = a.patient_id;
 
 
 -- ---------- Tahlil / Paylaşım (İpek) ----------
+
+-- v_lab_result_detail: her tahlil sonucu tek satırda; tahlil adı, birim, referans aralığı,
+-- sonucun aralığa göre durumu ve sonucun ait olduğu muayene (hasta, doktor, kurum).
+-- Kullanan sayfalar: Tahlil Sonuçlarım (hasta, WHERE patient_id = ?),
+--                    Tahlil (doktor, WHERE doctor_id = ?),
+--                    Hasta Kayıtları (doktor, izin kapsamı TAHLIL/TUMU iken WHERE patient_id = ?).
+-- result_flag: 'DUSUK' (< ref_min), 'YUKSEK' (> ref_max), 'NORMAL'. Referans sınırı NULL ise
+-- o yöndeki karşılaştırma NULL döner ve sonuç NORMAL sayılır.
+-- Hasta ve doktor, LabResult -> Visit üzerinden bulunur (LabResult'ta hasta sütunu yok).
+CREATE OR REPLACE VIEW v_lab_result_detail WITH (security_invoker = true) AS
+SELECT r.result_id,
+       r.visit_id,
+       r.test_id,
+       t.name          AS test_name,
+       t.unit,
+       t.ref_min,
+       t.ref_max,
+       r.result_value,
+       r.result_date,
+       CASE WHEN r.result_value < t.ref_min THEN 'DUSUK'
+            WHEN r.result_value > t.ref_max THEN 'YUKSEK'
+            ELSE 'NORMAL'
+       END             AS result_flag,
+       v.visit_date,
+       v.patient_id,
+       pp.first_name   AS patient_first_name,
+       pp.last_name    AS patient_last_name,
+       v.doctor_id,
+       d.title         AS doctor_title,
+       dp.first_name   AS doctor_first_name,
+       dp.last_name    AS doctor_last_name,
+       v.institution_id,
+       i.name          AS institution_name
+FROM LabResult r
+JOIN LabTest t      ON t.test_id        = r.test_id
+JOIN Visit v        ON v.visit_id       = r.visit_id
+JOIN Person pp      ON pp.person_id     = v.patient_id
+JOIN Doctor d       ON d.person_id      = v.doctor_id
+JOIN Person dp      ON dp.person_id     = d.person_id
+JOIN Institution i  ON i.institution_id = v.institution_id;
+
+-- v_data_share_detail: her veri paylaşım izni tek satırda; hasta, doktor, doktorun
+-- polikliniği ve kurumu, kapsam, süre ve iznin şu an geçerli olup olmadığı.
+-- Kullanan sayfalar: Paylaşım İzinleri (hasta, WHERE patient_id = ?),
+--                    Hasta Kayıtları (doktor, WHERE doctor_id = ? AND is_active).
+-- is_active: granted_at <= şimdi < expires_at. v_available_slots gibi LOCALTIMESTAMP kullanır
+-- (sütunlar saat dilimsiz TIMESTAMP); view her sorgulandığında o anki zamana göre hesaplanır.
+-- Geri alınan izin silinmez, expires_at geri alma anına çekilir; bu yüzden geçmiş izinler
+-- de listelenir (is_active = false).
+CREATE OR REPLACE VIEW v_data_share_detail WITH (security_invoker = true) AS
+SELECT s.share_id,
+       s.patient_id,
+       pp.first_name   AS patient_first_name,
+       pp.last_name    AS patient_last_name,
+       s.doctor_id,
+       d.title         AS doctor_title,
+       dp.first_name   AS doctor_first_name,
+       dp.last_name    AS doctor_last_name,
+       d.department_id,
+       dep.name        AS department_name,
+       d.institution_id,
+       i.name          AS institution_name,
+       s.scope,
+       s.granted_at,
+       s.expires_at,
+       (s.granted_at <= LOCALTIMESTAMP AND s.expires_at > LOCALTIMESTAMP) AS is_active
+FROM DataShare s
+JOIN Person pp      ON pp.person_id      = s.patient_id
+JOIN Doctor d       ON d.person_id       = s.doctor_id
+JOIN Person dp      ON dp.person_id      = d.person_id
+JOIN Department dep ON dep.department_id = d.department_id
+JOIN Institution i  ON i.institution_id  = d.institution_id;
