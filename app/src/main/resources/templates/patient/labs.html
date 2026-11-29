@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Tahlil Sonuçlarım')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <style>
+        .flag { font-weight: 600; white-space: nowrap; }
+        .flag.DUSUK, .flag.YUKSEK { color: var(--danger); }
+        tr.out td { background: var(--danger-bg); }
+        .filters { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 16px; }
+        .filters label.inline { flex-direction: row; align-items: center; gap: 6px; }
+    </style>
+
+    <h1>Tahlil Sonuçlarım</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+
+    <div class="card" style="margin-bottom:16px" th:if="${!tests.isEmpty()}">
+        <form class="filters" th:action="@{/patient/labs}" method="get">
+            <label>Tahlil
+                <select name="test">
+                    <option value="">Tümü</option>
+                    <option th:each="t : ${tests}" th:value="${t.test_id}"
+                            th:selected="${selectedTest != null && selectedTest == t.test_id}"
+                            th:text="${t.test_name} + ' (' + ${t.total} + ' sonuç, ' + ${t.out_of_range} + ' aralık dışı)'">Tahlil</option>
+                </select>
+            </label>
+            <label class="inline">
+                <input type="checkbox" name="outOnly" value="true" th:checked="${outOnly}">
+                Yalnızca referans aralığı dışındakiler
+            </label>
+            <button type="submit">Filtrele</button>
+            <a th:href="@{/patient/labs}">Temizle</a>
+        </form>
+    </div>
+
+    <div class="card" th:if="${tests.isEmpty()}">
+        <p>Henüz tahlil sonucunuz yok.</p>
+    </div>
+
+    <div th:if="${!tests.isEmpty()}">
+        <p class="muted" th:text="${results.size()} + ' sonuç listeleniyor. Referans aralığı dışındaki sonuçlar kırmızı işaretlidir.'"></p>
+        <table>
+            <thead>
+            <tr>
+                <th>Tarih</th><th>Tahlil</th><th>Sonuç</th><th>Referans aralığı</th><th>Durum</th>
+                <th>İsteyen doktor</th><th>Kurum</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="r : ${results}" th:classappend="${r.result_flag != 'NORMAL'} ? 'out'">
+                <td th:text="${#dates.format(r.result_date, 'dd.MM.yyyy HH:mm')}"></td>
+                <td th:text="${r.test_name}"></td>
+                <td><b th:text="${r.result_value}"></b> <span class="muted" th:text="${r.unit}"></span></td>
+                <td><span th:text="${r.ref_min}"></span> – <span th:text="${r.ref_max}"></span></td>
+                <td>
+                    <span class="flag" th:classappend="${r.result_flag}"
+                          th:text="${r.result_flag == 'DUSUK'} ? '↓ Düşük' : (${r.result_flag == 'YUKSEK'} ? '↑ Yüksek' : 'Normal')"></span>
+                </td>
+                <td th:text="${r.doctor_title} + ' ' + ${r.doctor_first_name} + ' ' + ${r.doctor_last_name}"></td>
+                <td th:text="${r.institution_name}"></td>
+            </tr>
+            <tr th:if="${results.isEmpty()}"><td colspan="7" class="muted">Filtreye uyan sonuç yok.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+</body>
+</html>
