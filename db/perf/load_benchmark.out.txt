@@ -1,0 +1,57 @@
+# Veri yükleme ölçümleri
+Tarih: 2026-11-29 21:26 · PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) · Python 3.12.3 · Linux 6.18.58.1-microsoft-standard-WSL2
+
+## Satır sayıları
+| Tablo | Satır |
+|---|---:|
+| doctorschedule | 426.001 |
+| appointment | 360.447 |
+| person | 60.405 |
+| patient | 60.000 |
+| doctor | 400 |
+| institutiondepartment | 223 |
+| institution | 25 |
+| department | 15 |
+| admin | 5 |
+| prescriptionitem | 0 |
+| visit | 0 |
+| labtest | 0 |
+| medicine | 0 |
+| prescription | 0 |
+| labresult | 0 |
+| diagnosis | 0 |
+| datashare | 0 |
+
+Veritabanı boyutu: 121 MB
+
+## Yükleme adımları (Senaryo A: setup.sql sırası, indeksler önce; 5 turun ortancası)
+| Adım | Süre (en düşük – en yüksek) |
+|---|---:|
+| \copy Person (60.405 satır) | 0,43 sn (0,41 sn – 0,50 sn) |
+| \copy Doctor (400 satır) | 0,01 sn (0,01 sn – 0,01 sn) |
+| \copy Patient (60.000 satır) | 0,53 sn (0,52 sn – 0,57 sn) |
+| \copy DoctorSchedule (426.001 satır) | 1,85 sn (1,82 sn – 1,92 sn) |
+| \copy Appointment (360.447 satır) | 3,65 sn (3,59 sn – 4,07 sn) |
+| COMMIT | 0,62 sn (0,61 sn – 0,65 sn) |
+| ANALYZE | 0,82 sn (0,50 sn – 0,84 sn) |
+| **Toplam** | **7,92 sn (7,48 sn – 8,22 sn)** |
+
+## İndeksler önce mi sonra mı? (5 turun ortancası)
+| Senaryo | Yükleme | 02_indexes.sql | Toplam (en düşük – en yüksek) |
+|---|---:|---:|---:|
+| A: indeksler önce | 7,92 sn | — | 7,92 sn (7,48 sn – 8,22 sn) |
+| B: indeksler sonra | 7,52 sn | 0,17 sn | 7,70 sn (7,12 sn – 10,80 sn) |
+
+Tablo bazında (A → B, ortanca):
+- \copy Person (60.405 satır): 0,43 sn (0,41 sn – 0,50 sn) → 0,43 sn (0,41 sn – 0,77 sn)
+- \copy Patient (60.000 satır): 0,53 sn (0,52 sn – 0,57 sn) → 0,53 sn (0,52 sn – 0,85 sn)
+- \copy DoctorSchedule (426.001 satır): 1,85 sn (1,82 sn – 1,92 sn) → 1,84 sn (1,78 sn – 3,01 sn)
+- \copy Appointment (360.447 satır): 3,65 sn (3,59 sn – 4,07 sn) → 3,51 sn (3,04 sn – 4,33 sn)
+
+## COPY ile INSERT (20.000 Appointment satırı)
+| Yöntem | Süre | \copy'ye göre |
+|---|---:|---:|
+| \copy | 0,09 sn | ~1× |
+| Çok satırlı INSERT (1000'lik gruplar, tek transaction) | 0,14 sn | ~2× |
+| Satır satır INSERT, tek transaction | 1,48 sn | ~17× |
+| Satır satır INSERT, her satır ayrı transaction | 64,41 sn | ~754× |
