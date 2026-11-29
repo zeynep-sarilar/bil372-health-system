@@ -65,7 +65,7 @@ SCALES = {
         "doctors": 400,
         "patients": 60_000,
         "admins": 5,
-        "appointments": 330_000,   # ~%80'i TAMAMLANDI -> ~265k Visit
+        "appointments": 360_000,   # ~%73'ü TAMAMLANDI (GELMEDI/IPTAL/gelecek ALINDI hariç) -> ~262k Visit
         "lab_results_per_visit": 1.2,
     },
 }
