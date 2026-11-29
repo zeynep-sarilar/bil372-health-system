@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Muayene Kaydı')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <h1>Muayene Kaydı</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+
+    <div class="toolbar">
+        <a class="btn" th:href="@{/doctor/visits(date=${day.minusDays(1)})}">&larr; Önceki gün</a>
+        <form th:action="@{/doctor/visits}" method="get">
+            <label>Gün <input type="date" name="date" th:value="${day}"></label>
+            <button type="submit">Göster</button>
+        </form>
+        <a class="btn" th:href="@{/doctor/visits(date=${day.plusDays(1)})}">Sonraki gün &rarr;</a>
+    </div>
+
+    <h3 th:text="${#temporals.format(day, 'dd.MM.yyyy')} + ' randevuları'"></h3>
+    <p th:if="${#lists.isEmpty(appointments)}" class="muted">Bu gün için randevu yok.</p>
+    <table th:unless="${#lists.isEmpty(appointments)}">
+        <tr><th>Saat</th><th>Hasta</th><th>Durum</th><th></th></tr>
+        <tr th:each="a : ${appointments}">
+            <td th:text="${#dates.format(a.slot_start, 'HH:mm')}"></td>
+            <td th:text="${a.patient_name}"></td>
+            <td><span class="badge"
+                      th:classappend="${a.status == 'TAMAMLANDI'} ? 'ok' : (${a.status == 'GELMEDI'} ? 'no' : 'warn')"
+                      th:text="${a.status}"></span></td>
+            <td>
+                <a th:if="${a.status == 'ALINDI'}" class="btn"
+                   th:href="@{/doctor/visits/new(appointmentId=${a.appointment_id})}">Muayeneyi başlat</a>
+                <a th:if="${a.visit_id != null}" th:href="@{/doctor/visits/{id}(id=${a.visit_id})}">Muayene kaydı</a>
+            </td>
+        </tr>
+    </table>
+
+    <div class="section">
+        <h3>Son muayenelerim</h3>
+        <table>
+            <tr><th>Tarih</th><th>Hasta</th><th>Tanılar</th><th>Reçete</th></tr>
+            <tr th:each="v : ${recent}">
+                <td><a th:href="@{/doctor/visits/{id}(id=${v.visit_id})}"
+                       th:text="${#dates.format(v.visit_date, 'dd.MM.yyyy HH:mm')}"></a></td>
+                <td th:text="${v.patient_name}"></td>
+                <td th:text="${v.diagnoses}"></td>
+                <td th:text="${v.prescription_count}"></td>
+            </tr>
+        </table>
+    </div>
+</main>
+</body>
+</html>
