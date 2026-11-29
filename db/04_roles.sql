@@ -61,21 +61,39 @@ LANGUAGE sql STABLE AS $$
     SELECT NULLIF(current_setting('app.person_id', true), '')::INT
 $$;
 
--- Aşağıdaki fonksiyonlar SECURITY DEFINER'dır: sahibinin (kurulumu yapan superuser)
--- yetkisiyle çalışır ve RLS'ye takılmadan bakar. Neden gerekli?
---   * LabResult politikası "bu sonucun muayenesi kime ait?" diye Visit'e bakmalı. Bu bakış
---     sorguyu yapan rolle yapılsaydı Visit'in kendi politikası da devreye girerdi: doktora
---     yalnızca TAHLIL izni verilmişse Visit satırını göremez, dolayısıyla tahlili de göremezdi.
---   * Politikaların birbirini çağırması sonsuz döngü (infinite recursion) riskidir.
--- Fonksiyonlar yalnızca tek bir bilgiyi (sahip id'si / izin var mı) döndürür, satır vermez.
--- search_path sabitlenir: SECURITY DEFINER fonksiyonlarda başka şemadaki aynı adlı
--- tablonun araya sokulmasını önler.
-
-CREATE OR REPLACE FUNCTION visit_patient(p_visit_id INT) RETURNS INT
+-- Oturumdaki doktorun, verilen kapsam için görebildiği muayenelerin id'leri:
+--   kendi muayeneleri  +  kapsamı içeren (aynı kapsam ya da TUMU) GEÇERLİ bir izin vermiş
+--   hastaların tüm muayeneleri. Geçerli: granted_at <= şimdi < expires_at.
+-- Politikalar bunu "visit_id IN (SELECT doctor_visible_visits('TAHLIL'))" diye kullanır.
+--
+-- Neden küme döndüren bir fonksiyon? İlk sürümde politika her satır için "bu doktor bu
+-- muayeneyi görebilir mi?" diye bir fonksiyon çağırıyordu. Tam ölçekte (262.000 muayene)
+-- bu, satır başına bir DataShare araması demekti ve doktor rolüyle tek bir COUNT dakikalarca
+-- sürdü. Bu sürüm soruyu sorgu başına BİR kez cevaplar; planlayıcı sonucu idx_visit_doctor_date,
+-- idx_visit_patient_date ve visit_id indeksleriyle birleştirir (milisaniyeler).
+--
+-- Neden SECURITY DEFINER? Fonksiyon sahibinin (kurulumu yapan superuser) yetkisiyle çalışır
+-- ve Visit'i RLS'ye takılmadan okur. Okumasaydı LabResult politikası Visit politikasına
+-- takılırdı: doktora yalnızca TAHLIL izni verilmişse Visit satırını göremez, dolayısıyla
+-- tahlili de göremezdi. Ayrıca politikaların birbirini çağırması sonsuz döngü riskidir.
+-- search_path sabitlenir: başka şemadaki aynı adlı bir tablonun araya sokulmasını önler.
+CREATE OR REPLACE FUNCTION doctor_visible_visits(p_scope TEXT) RETURNS SETOF INT
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-    SELECT patient_id FROM Visit WHERE visit_id = p_visit_id
+    SELECT v.visit_id
+      FROM Visit v
+     WHERE v.doctor_id = app_person_id()
+    UNION
+    SELECT v.visit_id
+      FROM DataShare s
+      JOIN Visit v ON v.patient_id = s.patient_id
+     WHERE s.doctor_id = app_person_id()
+       AND s.scope IN ('TUMU', p_scope)
+       AND s.granted_at <= LOCALTIMESTAMP
+       AND s.expires_at >  LOCALTIMESTAMP
 $$;
 
+-- INSERT denetimi için: eklenen satırın muayenesi kimin? (Yalnızca eklenen satır için
+-- çağrılır, satır başına maliyeti sorun değildir.)
 CREATE OR REPLACE FUNCTION visit_doctor(p_visit_id INT) RETURNS INT
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
     SELECT doctor_id FROM Visit WHERE visit_id = p_visit_id
@@ -86,33 +104,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
     SELECT visit_id FROM Prescription WHERE prescription_id = p_prescription_id
 $$;
 
--- Oturumdaki doktorun bu hastadan, bu kapsamı içeren GEÇERLİ bir izni var mı?
--- TUMU kapsamı her şeyi içerir. Geçerli: granted_at <= şimdi < expires_at.
-CREATE OR REPLACE FUNCTION doctor_has_share(p_patient_id INT, p_scope TEXT) RETURNS BOOLEAN
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-    SELECT EXISTS (
-        SELECT 1
-          FROM DataShare s
-         WHERE s.patient_id = p_patient_id
-           AND s.doctor_id  = app_person_id()
-           AND s.scope IN ('TUMU', p_scope)
-           AND s.granted_at <= LOCALTIMESTAMP
-           AND s.expires_at >  LOCALTIMESTAMP
-    )
-$$;
-
--- Doktor bu muayeneyi görebilir mi? Kendi muayenesi ya da hastadan uygun izin.
-CREATE OR REPLACE FUNCTION doctor_can_see_visit(p_visit_id INT, p_scope TEXT) RETURNS BOOLEAN
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-    SELECT EXISTS (
-        SELECT 1
-          FROM Visit v
-         WHERE v.visit_id = p_visit_id
-           AND (v.doctor_id = app_person_id() OR doctor_has_share(v.patient_id, p_scope))
-    )
-$$;
-
--- Fonksiyonları herkes çalıştırabilir (varsayılan); yalnızca bilgi döndürürler.
+-- Fonksiyonları herkes çalıştırabilir (varsayılan); yalnızca id döndürürler.
 
 
 -- ---------------------------------------------------------
@@ -199,6 +191,12 @@ END $$;
 -- WITH CHECK: eklenen ya da güncellenen satırın yeni hâli bu koşulu sağlamalı.
 -- Tablo sahibi ve superuser RLS'den etkilenmez (uygulama ve toplu yükleme bu yüzden etkilenmez).
 
+-- Hasta tarafı: muayeneye bağlı tablolarda (Diagnosis, Prescription, LabResult) koşul
+-- "visit_id IN (hastanın kendi muayeneleri)" biçimindedir. Alt sorgu Visit'i hasta rolüyle
+-- okur (Visit politikası da aynı koşulu uygular) ve idx_visit_patient_date'i kullanır.
+-- Doktor tarafı: "visit_id IN (SELECT doctor_visible_visits('<kapsam>'))" (bkz. 2. bölüm).
+-- Her iki biçim de sorgu başına bir kez hesaplanır; satır başına fonksiyon çağrısı yoktur.
+
 -- ---- Appointment ----
 ALTER TABLE Appointment ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS appointment_admin   ON Appointment;
@@ -211,12 +209,12 @@ CREATE POLICY appointment_patient ON Appointment TO patient_role
     USING (patient_id = app_person_id())
     WITH CHECK (patient_id = app_person_id());
 -- Doktor: kendi slotlarındaki randevular (görme ve durum işaretleme).
+-- Slotlar UNIQUE (doctor_id, slot_start) indeksiyle bulunur.
 CREATE POLICY appointment_doctor ON Appointment TO doctor_role
-    USING (EXISTS (SELECT 1 FROM DoctorSchedule s
-                    WHERE s.slot_id = Appointment.slot_id
-                      AND s.doctor_id = app_person_id()));
+    USING (slot_id IN (SELECT s.slot_id FROM DoctorSchedule s
+                        WHERE s.doctor_id = app_person_id()));
 
--- ---- Visit ----
+-- ---- Visit (kapsam: MUAYENE) ----
 ALTER TABLE Visit ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS visit_admin          ON Visit;
 DROP POLICY IF EXISTS visit_patient        ON Visit;
@@ -226,7 +224,7 @@ CREATE POLICY visit_admin ON Visit TO admin_role USING (true) WITH CHECK (true);
 CREATE POLICY visit_patient ON Visit FOR SELECT TO patient_role
     USING (patient_id = app_person_id());
 CREATE POLICY visit_doctor_select ON Visit FOR SELECT TO doctor_role
-    USING (doctor_id = app_person_id() OR doctor_has_share(patient_id, 'MUAYENE'));
+    USING (visit_id IN (SELECT doctor_visible_visits('MUAYENE')));
 CREATE POLICY visit_doctor_insert ON Visit FOR INSERT TO doctor_role
     WITH CHECK (doctor_id = app_person_id());
 
@@ -238,9 +236,9 @@ DROP POLICY IF EXISTS diagnosis_doctor_select  ON Diagnosis;
 DROP POLICY IF EXISTS diagnosis_doctor_insert  ON Diagnosis;
 CREATE POLICY diagnosis_admin ON Diagnosis TO admin_role USING (true) WITH CHECK (true);
 CREATE POLICY diagnosis_patient ON Diagnosis FOR SELECT TO patient_role
-    USING (visit_patient(visit_id) = app_person_id());
+    USING (visit_id IN (SELECT v.visit_id FROM Visit v WHERE v.patient_id = app_person_id()));
 CREATE POLICY diagnosis_doctor_select ON Diagnosis FOR SELECT TO doctor_role
-    USING (doctor_can_see_visit(visit_id, 'MUAYENE'));
+    USING (visit_id IN (SELECT doctor_visible_visits('MUAYENE')));
 CREATE POLICY diagnosis_doctor_insert ON Diagnosis FOR INSERT TO doctor_role
     WITH CHECK (visit_doctor(visit_id) = app_person_id());
 
@@ -252,13 +250,15 @@ DROP POLICY IF EXISTS prescription_doctor_select  ON Prescription;
 DROP POLICY IF EXISTS prescription_doctor_insert  ON Prescription;
 CREATE POLICY prescription_admin ON Prescription TO admin_role USING (true) WITH CHECK (true);
 CREATE POLICY prescription_patient ON Prescription FOR SELECT TO patient_role
-    USING (visit_patient(visit_id) = app_person_id());
+    USING (visit_id IN (SELECT v.visit_id FROM Visit v WHERE v.patient_id = app_person_id()));
 CREATE POLICY prescription_doctor_select ON Prescription FOR SELECT TO doctor_role
-    USING (doctor_can_see_visit(visit_id, 'RECETE'));
+    USING (visit_id IN (SELECT doctor_visible_visits('RECETE')));
 CREATE POLICY prescription_doctor_insert ON Prescription FOR INSERT TO doctor_role
     WITH CHECK (visit_doctor(visit_id) = app_person_id());
 
 -- ---- PrescriptionItem (reçetesi üzerinden, kapsam: RECETE) ----
+-- Alt sorgu Prescription'ı sorguyu yapan rolle okur; Prescription'ın politikası (hasta: kendi
+-- reçeteleri, doktor: RECETE kapsamı) burada da geçerli olur. Ayrı bir kural yazılmaz.
 ALTER TABLE PrescriptionItem ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS prescriptionitem_admin          ON PrescriptionItem;
 DROP POLICY IF EXISTS prescriptionitem_patient        ON PrescriptionItem;
@@ -267,13 +267,17 @@ DROP POLICY IF EXISTS prescriptionitem_doctor_insert  ON PrescriptionItem;
 CREATE POLICY prescriptionitem_admin ON PrescriptionItem TO admin_role
     USING (true) WITH CHECK (true);
 CREATE POLICY prescriptionitem_patient ON PrescriptionItem FOR SELECT TO patient_role
-    USING (visit_patient(prescription_visit(prescription_id)) = app_person_id());
+    USING (prescription_id IN (SELECT pr.prescription_id FROM Prescription pr));
 CREATE POLICY prescriptionitem_doctor_select ON PrescriptionItem FOR SELECT TO doctor_role
-    USING (doctor_can_see_visit(prescription_visit(prescription_id), 'RECETE'));
+    USING (prescription_id IN (SELECT pr.prescription_id FROM Prescription pr));
 CREATE POLICY prescriptionitem_doctor_insert ON PrescriptionItem FOR INSERT TO doctor_role
     WITH CHECK (visit_doctor(prescription_visit(prescription_id)) = app_person_id());
 
 -- ---- LabResult (kapsam: TAHLIL) ----
+-- Not: Yalnızca TAHLIL izni veren hastanın sonuçları LabResult'ta doktora görünür, ama
+-- v_lab_result_detail'de görünmez: view sonucu muayene bilgileriyle (tarih, kurum, doktor)
+-- birleştirir ve muayene satırı MUAYENE kapsamındadır. Bu bilinçli bir sonuçtur: TAHLIL izni
+-- sonuç değerlerini açar, muayene kaydını (şikâyet, not) açmaz.
 ALTER TABLE LabResult ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS labresult_admin          ON LabResult;
 DROP POLICY IF EXISTS labresult_patient        ON LabResult;
@@ -281,9 +285,9 @@ DROP POLICY IF EXISTS labresult_doctor_select  ON LabResult;
 DROP POLICY IF EXISTS labresult_doctor_insert  ON LabResult;
 CREATE POLICY labresult_admin ON LabResult TO admin_role USING (true) WITH CHECK (true);
 CREATE POLICY labresult_patient ON LabResult FOR SELECT TO patient_role
-    USING (visit_patient(visit_id) = app_person_id());
+    USING (visit_id IN (SELECT v.visit_id FROM Visit v WHERE v.patient_id = app_person_id()));
 CREATE POLICY labresult_doctor_select ON LabResult FOR SELECT TO doctor_role
-    USING (doctor_can_see_visit(visit_id, 'TAHLIL'));
+    USING (visit_id IN (SELECT doctor_visible_visits('TAHLIL')));
 -- Doktor yalnızca kendi muayenesine sonuç girer (izinli hastanın başka doktordaki
 -- muayenesine değil).
 CREATE POLICY labresult_doctor_insert ON LabResult FOR INSERT TO doctor_role
@@ -302,5 +306,11 @@ CREATE POLICY datashare_patient ON DataShare TO patient_role
 -- Doktor: yalnızca kendisine verilmiş izinleri görür (SELECT dışında yetkisi yok).
 CREATE POLICY datashare_doctor ON DataShare FOR SELECT TO doctor_role
     USING (doctor_id = app_person_id());
+
+-- İlk sürümdeki satır başına fonksiyonlar (yerlerini doctor_visible_visits aldı). Dosya eski
+-- sürümle kurulmuş bir veritabanında tekrar çalıştırılırsa kaldırılır; yeni kurulumda yoktur.
+DROP FUNCTION IF EXISTS doctor_can_see_visit(INT, TEXT);
+DROP FUNCTION IF EXISTS doctor_has_share(INT, TEXT);
+DROP FUNCTION IF EXISTS visit_patient(INT);
 
 RESET client_min_messages;
