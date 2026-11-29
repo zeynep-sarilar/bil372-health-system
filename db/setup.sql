@@ -13,9 +13,10 @@
 \ir 01_triggers.sql
 \echo '>> 02_indexes.sql'
 \ir 02_indexes.sql
+\echo '>> 03_views.sql'
+\ir 03_views.sql
 
 -- Modüller hazır oldukça eklenecek:
--- \ir 03_views.sql
 -- \ir 04_roles.sql
 
 \echo '>> Kurulum tamam.'
