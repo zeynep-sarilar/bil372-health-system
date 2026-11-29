@@ -66,6 +66,25 @@ psql -U postgres -d bil372 -f db/setup.sql
 
 > Postgres.app'te varsayılan kullanıcı macOS kullanıcı adınız olabilir. `-U postgres`
 > hata verirse `-U` parametresini kaldırarak deneyin.
+> Linux/WSL'de `Peer authentication failed for user "postgres"` hatası alırsanız da aynısı geçerli:
+> işletim sistemi kullanıcınızla aynı adda bir PostgreSQL rolü varsa `psql -d bil372` ile şifresiz
+> bağlanırsınız; yoksa `sudo -u postgres psql -d bil372` kullanın.
+
+## Analitik sorgular ve performans
+
+Büyük veri (`--scale full`) yüklendikten sonra:
+
+```bash
+# Analitik sorgular (db/queries/)
+psql -U postgres -d bil372 -f db/queries/q1_doctor_monthly_rank.sql
+psql -U postgres -d bil372 -f db/queries/q2_high_no_show_departments.sql
+
+# İndeksli / indekssiz EXPLAIN (ANALYZE, BUFFERS) karşılaştırması (db/perf/)
+psql -U postgres -d bil372 -f db/perf/appointment_index_perf.sql > db/perf/appointment_index_perf.out.txt
+```
+
+Performans betikleri indeksi `BEGIN; DROP INDEX ...; ROLLBACK;` ile geçici olarak kaldırır;
+betik bitince indeksler yerindedir, veritabanı değişmez.
 
 ## Klasörler
 
