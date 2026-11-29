@@ -142,9 +142,9 @@ SELECT v.visit_id,
        i.name                                                     AS institution_name,
        v.complaint,
        v.notes,
-       (SELECT string_agg(dg.icd_code || ' ' || coalesce(dg.description, ''), '; '
-                          ORDER BY dg.diagnosis_id)
-          FROM Diagnosis dg WHERE dg.visit_id = v.visit_id)       AS diagnoses,
+       (SELECT string_agg(dg.icd_code || ' ' || ic.name, '; ' ORDER BY dg.diagnosis_id)
+          FROM Diagnosis dg JOIN IcdCode ic ON ic.icd_code = dg.icd_code
+         WHERE dg.visit_id = v.visit_id)                          AS diagnoses,
        (SELECT count(*) FROM Prescription pr WHERE pr.visit_id = v.visit_id)
                                                                   AS prescription_count
 FROM Visit v

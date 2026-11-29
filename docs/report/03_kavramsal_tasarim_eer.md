@@ -11,7 +11,7 @@ Diyagram Elmasri & Navathe'nin (E)ER gösterimiyle çizildi:
 
 | Simge | Anlamı |
 |---|---|
-| Dikdörtgen | Varlık tipi. **Çift çerçeve:** zayıf varlık (SLOT, DIAGNOSIS) |
+| Dikdörtgen | Varlık tipi. **Çift çerçeve:** zayıf varlık (SLOT) |
 | Elips | Öznitelik. **Altı çizili:** anahtar. **"(kısmi)":** zayıf varlığın kısmi anahtarı. **Kesikli:** türetilmiş öznitelik (`age`). Alt elipsleri olan elips: bileşik öznitelik (`name`, `address`, `ref_range`) |
 | Eşkenar dörtgen | İlişki tipi. **Çift çerçeve:** tanımlayıcı (identifying) ilişki |
 | Çift çizgi | Tam katılım (total participation): o varlığın her örneği ilişkiye katılmak zorunda |
@@ -29,7 +29,7 @@ Diyagram Elmasri & Navathe'nin (E)ER gösterimiyle çizildi:
 | SLOT (zayıf) | kısmi anahtar `slot_start`, sahibi DOCTOR | Doktorun randevu verilebilen 15 dakikalık zaman dilimi. Bir slot doktoru olmadan anlamsızdır ve doktor + başlangıç saati ile tanımlanır |
 | APPOINTMENT | `appointment_id` | Hastanın bir slot için aldığı randevu; `status` ∈ {ALINDI, IPTAL, GELMEDI, TAMAMLANDI} |
 | VISIT | `visit_id` | Tamamlanan randevu sonucunda yapılan muayene |
-| DIAGNOSIS (zayıf) | kısmi anahtar `icd_code`, sahibi VISIT | Muayenede konan tanı. Muayene olmadan var olamaz; muayene silinirse tanıları da silinir |
+| ICD_CODE | `icd_code` | ICD-10 tanı kataloğu (kod ve standart tanı adı). Muayenede konan tanı, muayene ile bu katalog arasındaki DIAGNOSIS ilişkisidir |
 | PRESCRIPTION | `prescription_id` (ayrıca `prescription_no` tek) | Muayenede yazılan reçete. Yasal belge olduğu için ayrı ve güçlü bir varlıktır |
 | MEDICINE | `medicine_id` | İlaç kataloğu |
 | LAB_TEST | `test_id` | Tahlil tanımı; `ref_range` bileşik (`ref_min`, `ref_max`) |
@@ -50,7 +50,7 @@ Diyagram Elmasri & Navathe'nin (E)ER gösterimiyle çizildi:
 | FOR_SLOT | SLOT (0,N) — APPOINTMENT (1,1) | 1:N | Bir slotta zaman içinde birden çok randevu olabilir (iptal edilen slot yeniden alınabilir), ama **aynı anda en fazla bir aktif randevu** olur. Bu kural EER'de gösterilemez; şemada partial unique index ile uygulanır |
 | RESULTS_IN | APPOINTMENT (0,1) — VISIT (1,1) | 1:1 | Her muayene bir randevudan doğar (tam katılım); randevuların yalnızca TAMAMLANDI olanlarının muayenesi vardır |
 | HELD_AT | VISIT (1,1) — INSTITUTION (0,N) | N:1 | Muayenenin yapıldığı kurum. Doktor sonradan kurum değiştirebileceği için muayenenin kurumu ayrı bir tarihsel bilgidir |
-| HAS_DIAGNOSIS (tanımlayıcı) | VISIT (0,N) — DIAGNOSIS (1,1) | 1:N | Zayıf varlık DIAGNOSIS'in sahibi muayenedir |
+| DIAGNOSIS | VISIT (0,N) — ICD_CODE (0,N) | M:N | Muayenede konan tanılar. İlişkinin özniteliği `note`: doktorun o tanıya özel serbest notu. Bir muayenede aynı kod bir kez konur. Tanının *adı* ilişkide değil ICD_CODE'da durur (bkz. 4.6) |
 | WRITTEN_IN | VISIT (0,N) — PRESCRIPTION (1,1) | 1:N | Bir muayenede sıfır ya da daha fazla reçete yazılabilir |
 | CONTAINS | PRESCRIPTION (1,N) — MEDICINE (0,N) | M:N | İlişkinin öznitelikleri: `dose`, `frequency`, `duration_days`. **Reçetede en az bir ilaç olur** (min = 1): şemada ertelenmiş (deferred) trigger ile uygulanır |
 | ORDERED_IN | VISIT (0,N) — LAB_RESULT (1,1) | 1:N | Tahlil sonucu bir muayeneye bağlıdır |
@@ -89,6 +89,8 @@ uygulanır ve Bölüm 5'te ayrıntılı anlatılır:
 
 - Ara raporda Visit'in "randevusuz (acil)" olabileceği yazıyordu. Son tasarımda her muayene bir randevudan doğar
   (RESULTS_IN'de VISIT tarafı tam katılım); acil servis bu projenin kapsamı dışında bırakıldı.
-- SLOT ve DIAGNOSIS zayıf varlık olarak modellendi. İlişkisel şemada ikisine de yapay (surrogate) anahtar
-  (`slot_id`, `diagnosis_id`) verildi; bu, uygulamada satıra tek bir sayı ile başvurmayı kolaylaştırır.
-  SLOT için doğal anahtar `UNIQUE (doctor_id, slot_start)` olarak korunur.
+- SLOT zayıf varlık olarak modellendi. İlişkisel şemada yapay (surrogate) anahtar `slot_id` verildi; bu,
+  uygulamada satıra tek bir sayı ile başvurmayı kolaylaştırır. Doğal anahtar `UNIQUE (doctor_id, slot_start)`
+  olarak korunur.
+- Ara rapordaki DIAGNOSIS varlığı (kod + açıklama) normalizasyon analizinden sonra ikiye ayrıldı: ICD_CODE
+  kataloğu ve VISIT–ICD_CODE arasındaki DIAGNOSIS ilişkisi (gerekçe: 4.6).

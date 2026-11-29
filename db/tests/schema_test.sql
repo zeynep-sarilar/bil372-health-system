@@ -115,6 +115,13 @@ SELECT pg_temp.expect_fail('trigger: GELMEDI randevuya muayene açılamaz',
   $$INSERT INTO Visit (appointment_id, patient_id, doctor_id, institution_id, visit_date)
     VALUES (9004, 9003, 9001, 9001, '2026-12-01 09:30')$$);
 
+INSERT INTO IcdCode (icd_code, name) VALUES ('T00.0', 'Test tanısı');
+INSERT INTO Diagnosis (visit_id, icd_code, note) VALUES (9001, 'T00.0', 'test notu');
+SELECT pg_temp.expect_fail('FK: katalogda olmayan ICD kodu ile tanı eklenemez',
+  $$INSERT INTO Diagnosis (visit_id, icd_code) VALUES (9001, 'YOK.9')$$);
+SELECT pg_temp.expect_fail('UNIQUE: aynı muayenede aynı tanı iki kez konamaz',
+  $$INSERT INTO Diagnosis (visit_id, icd_code) VALUES (9001, 'T00.0')$$);
+
 INSERT INTO Medicine (medicine_id, name) VALUES (9001, 'Test İlacı');
 SELECT pg_temp.expect_fail('trigger: reçete muayeneden önceki bir tarihte yazılamaz',
   $$INSERT INTO Prescription (visit_id, issued_at, prescription_no)

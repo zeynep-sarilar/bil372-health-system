@@ -109,12 +109,12 @@ public class DoctorVisitController {
                          @RequestParam(defaultValue = "") String complaint,
                          @RequestParam(defaultValue = "") String notes,
                          @RequestParam(name = "icdCode", required = false) List<String> icdCodes,
-                         @RequestParam(name = "icdDescription", required = false) List<String> icdDescriptions,
+                         @RequestParam(name = "icdNote", required = false) List<String> icdNotes,
                          HttpSession session, RedirectAttributes flash) {
         int doctorId = me(session);
         try {
             int visitId = tx.run("Muayene kaydı", conn -> {
-                List<String[]> diagnoses = pairs(icdCodes, icdDescriptions);
+                List<String[]> diagnoses = pairs(icdCodes, icdNotes);
                 // 1) Randevuyu kilitle. Aynı anda başka bir işlem (ör. "gelmedi" işaretleme ya da
                 //    ikinci bir sekmeden muayene açma) bu satırı değiştiremez; COMMIT'e kadar bekler.
                 Map<String, Object> a = Rows.one(conn, """
@@ -169,7 +169,7 @@ public class DoctorVisitController {
             flash.addFlashAttribute("success", "Muayene kaydedildi, randevu TAMAMLANDI olarak işaretlendi.");
             return "redirect:/doctor/visits/" + visitId;
         } catch (Exception e) {
-            flash.addFlashAttribute("error", sentence(SqlErrors.message(e)) + " Hiçbir değişiklik kaydedilmedi (ROLLBACK).");
+            flash.addFlashAttribute("error", sentence(diagnosisError(e)) + " Hiçbir değişiklik kaydedilmedi (ROLLBACK).");
             return "redirect:/doctor/visits/new?appointmentId=" + appointmentId;
         }
     }
@@ -197,7 +197,7 @@ public class DoctorVisitController {
 
     @PostMapping("/doctor/visits/{visitId}/diagnoses")
     public String addDiagnosis(@PathVariable int visitId, @RequestParam String icdCode,
-                               @RequestParam(defaultValue = "") String icdDescription,
+                               @RequestParam(defaultValue = "") String icdNote,
                                HttpSession session, RedirectAttributes flash) {
         int doctorId = me(session);
         try {
@@ -206,7 +206,7 @@ public class DoctorVisitController {
                         visitId, doctorId) == null) {
                     throw new UserException("Muayene bulunamadı.");
                 }
-                List<String[]> one = pairs(List.of(icdCode), List.of(icdDescription));
+                List<String[]> one = pairs(List.of(icdCode), List.of(icdNote));
                 if (one.isEmpty()) {
                     throw new UserException("ICD kodu boş olamaz.");
                 }
@@ -215,7 +215,7 @@ public class DoctorVisitController {
             });
             flash.addFlashAttribute("success", "Tanı eklendi.");
         } catch (Exception e) {
-            flash.addFlashAttribute("error", SqlErrors.message(e));
+            flash.addFlashAttribute("error", diagnosisError(e));
         }
         return "redirect:/doctor/visits/" + visitId;
     }
@@ -224,22 +224,42 @@ public class DoctorVisitController {
     // Yardımcılar
     // ------------------------------------------------------------------
 
-    /** Doktorun en sık koyduğu 15 tanı (formda öneri listesi). idx_visit_doctor_date + idx_diagnosis_visit. */
+    /**
+     * ICD kataloğu, doktorun en sık koyduğu tanılar başta olacak şekilde (formdaki öneri listesi).
+     * Doktorun tanıları idx_visit_doctor_date + idx_diagnosis_visit ile bulunur.
+     */
     static List<Map<String, Object>> commonDiagnoses(Connection conn, int doctorId) throws SQLException {
         return Rows.list(conn, """
-            SELECT dg.icd_code, min(dg.description) AS description, count(*) AS n
-              FROM Visit v
-              JOIN Diagnosis dg ON dg.visit_id = v.visit_id
-             WHERE v.doctor_id = ?
-             GROUP BY dg.icd_code
-             ORDER BY n DESC
-             LIMIT 15
+            SELECT ic.icd_code, ic.name, coalesce(u.n, 0) AS n
+              FROM IcdCode ic
+              LEFT JOIN (SELECT dg.icd_code, count(*) AS n
+                           FROM Visit v
+                           JOIN Diagnosis dg ON dg.visit_id = v.visit_id
+                          WHERE v.doctor_id = ?
+                          GROUP BY dg.icd_code) u ON u.icd_code = ic.icd_code
+             ORDER BY n DESC, ic.icd_code
             """, doctorId);
+    }
+
+    /** Tanıya özgü veritabanı hatalarını anlaşılır hâle getirir. */
+    private static String diagnosisError(Exception e) {
+        if (e instanceof SQLException s) {
+            SQLException cause = s.getNextException() != null ? s.getNextException() : s;
+            String msg = String.valueOf(cause.getMessage());
+            if ("23503".equals(cause.getSQLState()) && msg.contains("icdcode")) {
+                return "ICD kodu katalogda yok; listeden bir kod seçin (Diagnosis.icd_code -> IcdCode yabancı anahtarı).";
+            }
+            if ("23505".equals(cause.getSQLState()) && msg.contains("uq_diagnosis_visit_code")) {
+                return "Bu tanı bu muayenede zaten var (aynı ICD kodu bir muayenede bir kez konur).";
+            }
+            return SqlErrors.message(cause);
+        }
+        return SqlErrors.message(e);
     }
 
     private static void insertDiagnoses(Connection conn, int visitId, List<String[]> diagnoses) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "INSERT INTO Diagnosis (visit_id, icd_code, description) VALUES (?, ?, ?)")) {
+                "INSERT INTO Diagnosis (visit_id, icd_code, note) VALUES (?, ?, ?)")) {
             for (String[] d : diagnoses) {
                 ps.setInt(1, visitId);
                 ps.setString(2, d[0]);
@@ -250,16 +270,16 @@ public class DoctorVisitController {
         }
     }
 
-    /** Formdaki (kod, açıklama) satırları; kodu boş satırlar atlanır. Kod büyük harfe çevrilir. */
-    private static List<String[]> pairs(List<String> codes, List<String> descriptions) {
+    /** Formdaki (kod, not) satırları; kodu boş satırlar atlanır. Kod büyük harfe çevrilir. */
+    private static List<String[]> pairs(List<String> codes, List<String> notes) {
         List<String[]> out = new ArrayList<>();
         if (codes == null) return out;
         for (int i = 0; i < codes.size(); i++) {
             String code = codes.get(i) == null ? "" : codes.get(i).trim().toUpperCase();
             if (code.isEmpty()) continue;
             if (code.length() > 10) throw new UserException("ICD kodu en fazla 10 karakter olabilir: " + code);
-            String desc = descriptions != null && i < descriptions.size() ? blankToNull(descriptions.get(i)) : null;
-            out.add(new String[]{code, desc});
+            String note = notes != null && i < notes.size() ? blankToNull(notes.get(i)) : null;
+            out.add(new String[]{code, note});
         }
         return out;
     }

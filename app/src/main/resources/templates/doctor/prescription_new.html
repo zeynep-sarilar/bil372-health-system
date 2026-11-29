@@ -14,7 +14,7 @@
                 <a th:href="@{/doctor/visits/{id}(id=${visit.visit_id})}"
                    th:text="'#' + ${visit.visit_id} + ' · ' + ${#dates.format(visit.visit_date, 'dd.MM.yyyy HH:mm')}"></a></td></tr>
             <tr><th>Tanılar</th><td>
-                <div th:each="d : ${diagnoses}" th:text="${d.icd_code} + ' ' + ${d.description}"></div></td></tr>
+                <div th:each="d : ${diagnoses}" th:text="${d.icd_code} + ' ' + ${d.name}"></div></td></tr>
         </table>
     </div>
 
