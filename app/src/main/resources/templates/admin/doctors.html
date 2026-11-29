@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Doktor Yönetimi')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <style>
+        .filters { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px; }
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        .grid .wide { grid-column: span 3; }
+        @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } .grid .wide { grid-column: span 1; } }
+        details.card summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+        .scroll { overflow-x: auto; }
+    </style>
+
+    <h1>Doktor Yönetimi</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+
+    <details class="card" style="margin-bottom:16px" th:open="${error != null}">
+        <summary>Yeni doktor ekle</summary>
+        <p class="muted" style="margin:8px 0 12px">
+            Kişi (Person) ve doktor (Doctor) kaydı tek transaction'da oluşturulur; biri başarısız olursa
+            ikisi de geri alınır. Doktor, e-postası ve buradaki ilk şifreyle giriş yapar.
+        </p>
+        <form class="grid" th:action="@{/admin/doctors}" method="post">
+            <label>TC kimlik no <input name="tcNo" required pattern="\d{11}" maxlength="11" inputmode="numeric"></label>
+            <label>Ad <input name="firstName" required maxlength="50"></label>
+            <label>Soyad <input name="lastName" required maxlength="50"></label>
+            <label>Doğum tarihi <input name="birthDate" type="date" required></label>
+            <label>Cinsiyet
+                <select name="gender">
+                    <option value="">Belirtilmemiş</option>
+                    <option th:each="g : ${genders}" th:value="${g}" th:text="${g == 'KADIN'} ? 'Kadın' : 'Erkek'">Kadın</option>
+                </select>
+            </label>
+            <label>Telefon <input name="phone" required maxlength="20" placeholder="05xx xxx xx xx"></label>
+            <label>E-posta <input name="email" type="email" required maxlength="100"></label>
+            <label>İlk şifre <input name="password" type="password" required minlength="8"></label>
+            <label>Diploma no <input name="diplomaNo" required maxlength="30"></label>
+            <label>Unvan
+                <select name="title">
+                    <option th:each="t : ${titles}" th:value="${t}" th:text="${t}" th:selected="${t == 'Uzm. Dr.'}">Uzm. Dr.</option>
+                </select>
+            </label>
+            <label class="wide">Kurum ve poliklinik
+                <select name="placement" required>
+                    <option value="">Seçin…</option>
+                    <optgroup th:each="g : ${pairsByInstitution}" th:label="${g.key}">
+                        <option th:each="x : ${g.value}" th:value="${x.institution_id} + ':' + ${x.department_id}"
+                                th:text="${x.department_name} + ' — ' + ${x.institution_name}">Poliklinik</option>
+                    </optgroup>
+                </select>
+            </label>
+            <div class="wide"><button type="submit">Doktoru ekle</button></div>
+        </form>
+    </details>
+
+    <form class="filters" th:action="@{/admin/doctors}" method="get">
+        <label>Kurum
+            <select name="inst">
+                <option value="">Tümü</option>
+                <option th:each="i : ${institutions}" th:value="${i.institution_id}"
+                        th:selected="${inst != null && inst == i.institution_id}"
+                        th:text="${i.name} + ' (' + ${i.city} + ')'">Kurum</option>
+            </select>
+        </label>
+        <label>Poliklinik
+            <select name="dept">
+                <option value="">Tümü</option>
+                <option th:each="d : ${departments}" th:value="${d.department_id}"
+                        th:selected="${dept != null && dept == d.department_id}" th:text="${d.name}">Poliklinik</option>
+            </select>
+        </label>
+        <label>Ad / soyad <input name="q" th:value="${q}" placeholder="ör. Kaya"></label>
+        <button type="submit">Filtrele</button>
+        <a th:href="@{/admin/doctors}">Temizle</a>
+    </form>
+
+    <p class="muted" style="margin-bottom:8px"
+       th:text="${doctors.size()} + ' doktor' + (${truncated} ? ' (ilk ' + ${maxRows} + ' gösteriliyor, filtreyle daraltın)' : '')"></p>
+    <div class="scroll">
+        <table>
+            <thead><tr><th>Doktor</th><th>Kurum</th><th>Poliklinik</th><th>Diploma no</th><th>E-posta</th><th>Muayene</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="d : ${doctors}">
+                <td th:text="${d.title} + ' ' + ${d.first_name} + ' ' + ${d.last_name}"></td>
+                <td><span th:text="${d.institution_name}"></span><br><span class="muted" th:text="${d.city}"></span></td>
+                <td th:text="${d.department_name}"></td>
+                <td th:text="${d.diploma_no}"></td>
+                <td th:text="${d.email}"></td>
+                <td th:text="${d.visit_count}"></td>
+                <td><a th:href="@{/admin/doctors/{id}(id=${d.person_id})}">Düzenle</a></td>
+            </tr>
+            <tr th:if="${doctors.isEmpty()}"><td colspan="7" class="muted">Filtreye uyan doktor yok.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+</body>
+</html>

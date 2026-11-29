@@ -30,7 +30,7 @@ public final class Menu {
             new Item("Hasta Kayıtları", "/doctor/patients", "İzin verilen hastaların kayıtları", "İpek")),
         Role.ADMIN, List.of(
             new Item("Kurum ve Poliklinik Yönetimi", "/admin/institutions", "Kurum ve poliklinik ekleme, düzenleme, silme", "İpek"),
-            new Item("Doktor Yönetimi", "/admin/doctors", "Doktor ekleme, kurum ve poliklinikle ilişkilendirme", "Zeynep"),
+            new Item("Doktor Yönetimi", "/admin/doctors", "Doktor ekleme, kurum ve poliklinikle ilişkilendirme", "İpek"),
             new Item("Takvim Yönetimi", "/admin/schedules", "Doktorlar için randevu slotu oluşturma", "Zeynep"),
             new Item("Raporlar", "/admin/reports", "Analitik sorguların sonuçları", "İpek"))
     );
