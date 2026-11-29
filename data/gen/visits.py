@@ -1,5 +1,5 @@
 """
-Muayene, tanı ve reçete verisi: Visit, Diagnosis, Medicine, Prescription,
+Muayene, tanı ve reçete verisi: Visit, IcdCode, Diagnosis, Medicine, Prescription,
 PrescriptionItem.                                           Sahibi: Delfin
 
 Girdi (ctx.shared, core.py ve appointments.py'den):
@@ -14,7 +14,9 @@ Model (raporda "Veri yükleme" bölümüne aktarılacak):
     (trg_visit_consistency bunu yükleme sırasında da denetler). visit_date = slot_start.
     Şikâyet ve tanılar polikliniğe göre seçilir (Kardiyoloji'de hipertansiyon,
     Dermatoloji'de akne gibi), böylece veri gerçekçi görünür.
-  * Diagnosis: muayene başına 1 (%70), 2 (%25) ya da 3 (%5) tanı, ICD-10 kodlu.
+  * IcdCode: profillerde geçen ICD-10 kodlarından oluşan tanı kataloğu (kod -> standart ad).
+  * Diagnosis: muayene başına 1 (%70), 2 (%25) ya da 3 (%5) tanı; yalnızca kod saklanır
+    (adı IcdCode'dan gelir). Tanıların ~%15'inde doktorun kısa notu (note) vardır.
   * Medicine: ~70 satırlık ilaç kataloğu (etken madde x doz x form).
   * Prescription: muayenenin reçeteyle bitme olasılığı polikliniğe göre değişir
     (Psikiyatri yüksek, Göz düşük). Her doktorun kendi "reçete yazma eğilimi" vardır.
@@ -36,6 +38,9 @@ NON_PRESCRIBER_RATIO = 0.05          # hiç reçete yazmayan doktor oranı (Q3)
 DIAGNOSES_PER_VISIT = [(1, 70), (2, 25), (3, 5)]
 ITEMS_PER_PRESCRIPTION = [(1, 35), (2, 35), (3, 20), (4, 10)]
 NOTE_RATE = 0.35                     # muayenelerin bu kadarında doktor notu var
+DX_NOTE_RATE = 0.15                  # tanıların bu kadarında tanıya özel not var
+DX_NOTES = ["Sağ taraf.", "Sol taraf.", "Kronik, takipte.", "Yeni tanı.", "Kontrolde değerlendirilecek.",
+            "Hafif seyirli.", "Tekrarlayan atak.", "Ayırıcı tanı için tetkik istendi."]
 
 # ---------------------------------------------------------------------------
 # Katalog: ilaç grupları. (etken madde, ticari ad kökü, dozlar, formlar)
@@ -220,6 +225,17 @@ def _pick(rng, weighted):
                        weights=[w[-1] for w in weighted], k=1)[0]
 
 
+def _emit_icd_codes(ctx):
+    """Profillerde geçen tüm ICD-10 kodlarını katalog olarak yazar (her kod bir kez)."""
+    names = {}
+    for prof in PROFILES.values():
+        for code, name, _, _ in prof["dx"]:
+            if names.setdefault(code, name) != name:
+                raise ValueError(f"{code} iki farklı adla tanımlanmış: {names[code]} / {name}")
+    for code in sorted(names):
+        ctx.emit("IcdCode", (code, names[code]))
+
+
 def _emit_medicines(ctx):
     """İlaç kataloğunu yazar. Döner: {ilaç grubu: [medicine_id, ...]}"""
     by_group = {}
@@ -241,6 +257,7 @@ def generate(ctx):
     doctor_dept = {d: dept for d, _, dept in sh["doctors"]}
     demo_doctor = sh.get("demo_users", {}).get("DOKTOR")
 
+    _emit_icd_codes(ctx)
     med_by_group = _emit_medicines(ctx)
     med_group = {mid: g for g, meds in med_by_group.items() for mid, _, _ in meds}
 
@@ -279,7 +296,8 @@ def generate(ctx):
             if all(code != c[0] for c in chosen):
                 chosen.append((code, desc, group))
         for code, desc, _ in chosen:
-            ctx.emit("Diagnosis", (ctx.next_id("Diagnosis"), visit_id, code, desc))
+            note = rng.choice(DX_NOTES) if rng.random() < DX_NOTE_RATE else None
+            ctx.emit("Diagnosis", (ctx.next_id("Diagnosis"), visit_id, code, note))
 
         # --- Prescription ---------------------------------------------------
         groups = [g for _, _, g in chosen if g]

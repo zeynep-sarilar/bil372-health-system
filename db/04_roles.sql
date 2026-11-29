@@ -130,7 +130,7 @@ GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO admin_role;
 
 -- ---- Ortak okuma (doktor ve hasta): katalog ve kurum bilgileri ----
 GRANT SELECT ON Institution, Department, InstitutionDepartment, Doctor, Patient,
-                DoctorSchedule, LabTest, Medicine
+                DoctorSchedule, LabTest, Medicine, IcdCode
       TO doctor_role, patient_role;
 -- Person: sütun düzeyinde. TC no, telefon, e-posta ve şifre özeti başkalarına kapalı.
 GRANT SELECT (person_id, first_name, last_name, gender, role) ON Person

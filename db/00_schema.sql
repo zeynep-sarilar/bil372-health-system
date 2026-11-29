@@ -132,11 +132,20 @@ CREATE TABLE Visit (
     notes          TEXT
 );
 
+-- v3: ICD-10 tanı kataloğu. Tanının standart adı Diagnosis'te tekrar tekrar saklanmaz;
+-- aksi hâlde icd_code -> ad bağımlılığı Diagnosis'i 3NF dışına çıkarırdı (rapor 4.6).
+CREATE TABLE IcdCode (
+    icd_code VARCHAR(10)  PRIMARY KEY,
+    name     VARCHAR(200) NOT NULL
+);
+
 CREATE TABLE Diagnosis (
     diagnosis_id SERIAL PRIMARY KEY,
     visit_id     INT NOT NULL REFERENCES Visit(visit_id) ON DELETE CASCADE,
-    icd_code     VARCHAR(10) NOT NULL,
-    description  TEXT
+    icd_code     VARCHAR(10) NOT NULL REFERENCES IcdCode(icd_code),
+    note         TEXT,                     -- doktorun bu tanıya özel serbest notu (isteğe bağlı)
+    -- Aynı muayenede aynı tanı iki kez konmaz (EER'de VISIT-ICD_CODE M:N ilişkisi)
+    CONSTRAINT uq_diagnosis_visit_code UNIQUE (visit_id, icd_code)
 );
 
 CREATE TABLE Medicine (

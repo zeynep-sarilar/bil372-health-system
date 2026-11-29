@@ -34,10 +34,10 @@ Sorgu: `db/queries/q3_doctors_without_prescriptions.sql` · Ölçüm betiği: `d
 
 | | Plan | Süre |
 |---|---|---|
-| İndeksli | `Nested Loop Anti Join`: 400 doktorun her biri için `idx_visit_doctor_date` ile muayeneleri bulunur, her muayene için `idx_prescription_visit` üzerinde Index Only Scan yapılır. İlk reçete bulunduğu anda o doktor için arama durur (anti join) | ~195 ms |
-| İndekssiz (`DROP INDEX` + `ROLLBACK`) | `Parallel Hash Right Anti Join`: Visit ve Prescription tabloları baştan sona taranır (Seq Scan), hash tablosu kurulur. Doktor başına muayene sayısı alt sorgusu da 20 kez tüm Visit tablosunu tarar | ~650 ms |
+| İndeksli | `Nested Loop Anti Join`: 400 doktorun her biri için `idx_visit_doctor_date` ile muayeneleri bulunur, her muayene için `idx_prescription_visit` üzerinde Index Only Scan yapılır. İlk reçete bulunduğu anda o doktor için arama durur (anti join) | ~150 ms |
+| İndekssiz (`DROP INDEX` + `ROLLBACK`) | `Parallel Hash Right Anti Join`: Visit ve Prescription tabloları baştan sona taranır (Seq Scan), hash tablosu kurulur. Doktor başına muayene sayısı alt sorgusu da 20 kez tüm Visit tablosunu tarar | ~575 ms |
 
-Yorum: İndeksler sorguyu yaklaşık 3,3 kat hızlandırdı. Kazancın çoğu iki yerden geliyor: (1) NOT EXISTS alt
+Yorum: İndeksler sorguyu yaklaşık 3,9 kat hızlandırdı. Kazancın çoğu iki yerden geliyor: (1) NOT EXISTS alt
 sorgusu, çoğu doktor için ilk birkaç muayenede bir reçete bulup duruyor; indeks olmadan bunu öğrenmek için
 tüm tablo okunmak zorunda. (2) `SELECT` içindeki bağlı alt sorgu (`count(*) ... WHERE v.doctor_id = d.person_id`)
 indeksle doğrudan o doktorun satırlarına gidiyor (Bitmap Index Scan, ~0,5 ms), indekssiz her doktor için 263 bin satırlık
@@ -45,4 +45,4 @@ tabloyu tarıyor (~22 ms × 20).
 
 Sorgu yazılırken yapılan bir optimizasyon da raporda anlatılabilir: poliklinik reçete oranı önce `SELECT`
 içinde bağlı alt sorgu olarak yazıldı ve her doktor satırı için iki büyük tabloyu yeniden taradı (~1,4 sn).
-CTE'ye alınıp `MATERIALIZED` ile bir kez hesaplanınca süre ~195 ms'ye indi.
+CTE'ye alınıp `MATERIALIZED` ile bir kez hesaplanınca süre ~150 ms'ye indi.

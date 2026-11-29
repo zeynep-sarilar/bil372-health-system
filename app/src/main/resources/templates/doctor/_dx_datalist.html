@@ -1,4 +1,4 @@
-<!-- Doktorun en sık koyduğu tanılar: ICD kodu alanında öneri olarak çıkar. -->
+<!-- ICD kataloğu (IcdCode), doktorun en sık koyduğu tanılar başta: ICD kodu alanında öneri olarak çıkar. -->
 <datalist th:fragment="datalist" id="icd-codes">
-    <option th:each="c : ${commonDiagnoses}" th:value="${c.icd_code}" th:text="${c.description}"></option>
+    <option th:each="c : ${commonDiagnoses}" th:value="${c.icd_code}" th:text="${c.name}"></option>
 </datalist>
