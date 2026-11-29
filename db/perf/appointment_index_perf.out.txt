@@ -1,0 +1,169 @@
+Pager usage is off.
+demo_patient = 406 , demo_doctor = 6 , demo_day = 2026-11-17
+CREATE VIEW
+CREATE VIEW
+
+========== P1 Randevularım — İNDEKSLİ ==========
+ isinma 
+--------
+     36
+(1 row)
+
+                                                                              QUERY PLAN                                                                              
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=108.25..108.27 rows=8 width=47) (actual time=0.357..0.359 rows=36 loops=1)
+   Sort Key: s.slot_start DESC
+   Sort Method: quicksort  Memory: 27kB
+   Buffers: shared hit=435
+   ->  Nested Loop  (cost=5.48..108.13 rows=8 width=47) (actual time=0.037..0.340 rows=36 loops=1)
+         Buffers: shared hit=435
+         ->  Nested Loop  (cost=5.34..106.71 rows=8 width=38) (actual time=0.032..0.310 rows=36 loops=1)
+               Buffers: shared hit=363
+               ->  Nested Loop  (cost=5.20..105.39 rows=8 width=42) (actual time=0.029..0.276 rows=36 loops=1)
+                     Buffers: shared hit=291
+                     ->  Nested Loop  (cost=4.91..102.80 rows=8 width=25) (actual time=0.024..0.227 rows=36 loops=1)
+                           Buffers: shared hit=183
+                           ->  Bitmap Heap Scan on appointment a  (cost=4.48..35.28 rows=8 width=17) (actual time=0.016..0.053 rows=36 loops=1)
+                                 Recheck Cond: (patient_id = 406)
+                                 Heap Blocks: exact=36
+                                 Buffers: shared hit=39
+                                 ->  Bitmap Index Scan on idx_appointment_patient_status  (cost=0.00..4.48 rows=8 width=0) (actual time=0.010..0.010 rows=36 loops=1)
+                                       Index Cond: (patient_id = 406)
+                                       Buffers: shared hit=3
+                           ->  Index Scan using doctorschedule_pkey on doctorschedule s  (cost=0.42..8.44 rows=1 width=16) (actual time=0.004..0.004 rows=1 loops=36)
+                                 Index Cond: (slot_id = a.slot_id)
+                                 Buffers: shared hit=144
+                     ->  Index Scan using person_pkey on person p  (cost=0.29..0.32 rows=1 width=17) (actual time=0.001..0.001 rows=1 loops=36)
+                           Index Cond: (person_id = s.doctor_id)
+                           Buffers: shared hit=108
+               ->  Index Scan using doctor_pkey on doctor d  (cost=0.15..0.17 rows=1 width=8) (actual time=0.001..0.001 rows=1 loops=36)
+                     Index Cond: (person_id = s.doctor_id)
+                     Buffers: shared hit=72
+         ->  Index Scan using department_pkey on department dep  (cost=0.14..0.18 rows=1 width=17) (actual time=0.001..0.001 rows=1 loops=36)
+               Index Cond: (department_id = d.department_id)
+               Buffers: shared hit=72
+ Planning:
+   Buffers: shared hit=63
+ Planning Time: 0.540 ms
+ Execution Time: 0.398 ms
+(35 rows)
+
+
+========== P1 Randevularım — İNDEKSSİZ (DROP INDEX + ROLLBACK) ==========
+BEGIN
+DROP INDEX
+ isinma 
+--------
+     36
+(1 row)
+
+                                                                                 QUERY PLAN                                                                                 
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Merge  (cost=6383.98..6384.55 rows=5 width=47) (actual time=8.655..11.069 rows=36 loops=1)
+   Workers Planned: 1
+   Workers Launched: 1
+   Buffers: shared hit=3095
+   ->  Sort  (cost=5383.97..5383.98 rows=5 width=47) (actual time=6.824..6.827 rows=18 loops=2)
+         Sort Key: s.slot_start DESC
+         Sort Method: quicksort  Memory: 26kB
+         Buffers: shared hit=3095
+         Worker 0:  Sort Method: quicksort  Memory: 26kB
+         ->  Nested Loop  (cost=0.99..5383.91 rows=5 width=47) (actual time=0.365..6.800 rows=18 loops=2)
+               Buffers: shared hit=3088
+               ->  Nested Loop  (cost=0.86..5382.99 rows=5 width=38) (actual time=0.349..6.759 rows=18 loops=2)
+                     Buffers: shared hit=3015
+                     ->  Nested Loop  (cost=0.71..5382.17 rows=5 width=42) (actual time=0.343..6.724 rows=18 loops=2)
+                           Buffers: shared hit=2942
+                           ->  Nested Loop  (cost=0.42..5380.55 rows=5 width=25) (actual time=0.330..6.670 rows=18 loops=2)
+                                 Buffers: shared hit=2833
+                                 ->  Parallel Seq Scan on appointment a  (cost=0.00..5338.35 rows=5 width=17) (actual time=0.309..6.544 rows=18 loops=2)
+                                       Filter: (patient_id = 406)
+                                       Rows Removed by Filter: 180206
+                                       Buffers: shared hit=2688
+                                 ->  Index Scan using doctorschedule_pkey on doctorschedule s  (cost=0.42..8.44 rows=1 width=16) (actual time=0.006..0.006 rows=1 loops=36)
+                                       Index Cond: (slot_id = a.slot_id)
+                                       Buffers: shared hit=145
+                           ->  Index Scan using person_pkey on person p  (cost=0.29..0.32 rows=1 width=17) (actual time=0.002..0.002 rows=1 loops=36)
+                                 Index Cond: (person_id = s.doctor_id)
+                                 Buffers: shared hit=109
+                     ->  Index Scan using doctor_pkey on doctor d  (cost=0.15..0.17 rows=1 width=8) (actual time=0.001..0.001 rows=1 loops=36)
+                           Index Cond: (person_id = s.doctor_id)
+                           Buffers: shared hit=73
+               ->  Index Scan using department_pkey on department dep  (cost=0.14..0.18 rows=1 width=17) (actual time=0.002..0.002 rows=1 loops=36)
+                     Index Cond: (department_id = d.department_id)
+                     Buffers: shared hit=73
+ Planning:
+   Buffers: shared hit=48
+ Planning Time: 0.797 ms
+ Execution Time: 11.197 ms
+(37 rows)
+
+ROLLBACK
+
+========== P2 Günlük Randevular — İNDEKSLİ ==========
+ isinma 
+--------
+      8
+(1 row)
+
+                                                                               QUERY PLAN                                                                               
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop Left Join  (cost=1.14..27.78 rows=2 width=35) (actual time=0.024..0.071 rows=8 loops=1)
+   Buffers: shared hit=56
+   ->  Nested Loop Left Join  (cost=0.84..27.12 rows=2 width=26) (actual time=0.008..0.019 rows=8 loops=1)
+         Buffers: shared hit=35
+         ->  Index Scan using doctorschedule_doctor_id_slot_start_key on doctorschedule s  (cost=0.42..10.22 rows=2 width=13) (actual time=0.004..0.006 rows=8 loops=1)
+               Index Cond: ((doctor_id = 6) AND (slot_start >= '2026-11-17'::date) AND (slot_start < '2026-11-18'::date))
+               Buffers: shared hit=4
+         ->  Index Scan using uq_appointment_active_slot on appointment a  (cost=0.42..8.44 rows=1 width=21) (actual time=0.001..0.001 rows=1 loops=8)
+               Index Cond: (slot_id = s.slot_id)
+               Buffers: shared hit=31
+   ->  Index Scan using person_pkey on person p  (cost=0.29..0.33 rows=1 width=17) (actual time=0.006..0.006 rows=1 loops=8)
+         Index Cond: (person_id = a.patient_id)
+         Buffers: shared hit=21
+ Planning:
+   Buffers: shared hit=31
+ Planning Time: 0.292 ms
+ Execution Time: 0.083 ms
+(17 rows)
+
+
+========== P2 Günlük Randevular — İNDEKSSİZ (DROP CONSTRAINT + ROLLBACK) ==========
+BEGIN
+ALTER TABLE
+ isinma 
+--------
+      8
+(1 row)
+
+                                                                            QUERY PLAN                                                                             
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=7251.25..7251.25 rows=2 width=35) (actual time=9.766..12.401 rows=8 loops=1)
+   Sort Key: s.slot_start
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=3188
+   ->  Gather  (cost=1000.71..7251.24 rows=2 width=35) (actual time=0.251..12.391 rows=8 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=3188
+         ->  Nested Loop Left Join  (cost=0.71..6251.04 rows=1 width=35) (actual time=4.491..7.626 rows=3 loops=3)
+               Buffers: shared hit=3188
+               ->  Nested Loop Left Join  (cost=0.42..6250.71 rows=1 width=26) (actual time=4.489..7.617 rows=3 loops=3)
+                     Buffers: shared hit=3167
+                     ->  Parallel Seq Scan on doctorschedule s  (cost=0.00..6242.26 rows=1 width=13) (actual time=4.485..7.609 rows=3 loops=3)
+                           Filter: ((slot_start >= '2026-11-17'::date) AND (slot_start < '2026-11-18'::date) AND (doctor_id = 6))
+                           Rows Removed by Filter: 141998
+                           Buffers: shared hit=3136
+                     ->  Index Scan using uq_appointment_active_slot on appointment a  (cost=0.42..8.44 rows=1 width=21) (actual time=0.002..0.002 rows=1 loops=8)
+                           Index Cond: (slot_id = s.slot_id)
+                           Buffers: shared hit=31
+               ->  Index Scan using person_pkey on person p  (cost=0.29..0.33 rows=1 width=17) (actual time=0.003..0.003 rows=1 loops=8)
+                     Index Cond: (person_id = a.patient_id)
+                     Buffers: shared hit=21
+ Planning:
+   Buffers: shared hit=28
+ Planning Time: 0.304 ms
+ Execution Time: 12.427 ms
+(26 rows)
+
+ROLLBACK
