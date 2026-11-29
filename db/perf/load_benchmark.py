@@ -15,7 +15,7 @@ Ne yapar:
   1. Geçici bir veritabanı (varsayılan: bil372_bench) oluşturur. Asıl veritabanınıza
      (bil372) DOKUNMAZ. Bitince geçici veritabanını siler.
   2. Senaryo A: db/setup.sql (indeksler önce) + data/load.sql. Adım adım süreler.
-  3. Senaryo B: 00_schema + 01_triggers, data/load.sql, SONRA 02_indexes + 03_views.
+  3. Senaryo B: 00_schema + 01_triggers, data/load.sql, SONRA 02_indexes (+ 03_views, 04_roles).
      A ve B dönüşümlü olarak --repeat kez çalışır; ortanca ve en düşük–en yüksek aralığı
      raporlanır. Tek ölçüm yanıltıcıdır: disk hızı (özellikle WSL'de) turdan tura değişir.
   4. Aynı N Appointment satırını, aynı yapıdaki boş bir tabloya dört yöntemle yükler:
@@ -101,7 +101,10 @@ def scenario(db, indexes_first):
         psql(db, "-q", "-f", "db/01_triggers.sql")
         steps = load_steps(db)
         after = sum(ms for _, ms in run_file_timed(db, ROOT / "db/02_indexes.sql"))
-        psql(db, "-q", "-f", "db/03_views.sql")
+        # setup.sql'deki kalan dosyalar: iki senaryo da aynı kurulumla bitsin.
+        for f in ("db/03_views.sql", "db/04_roles.sql"):
+            if (ROOT / f).exists():
+                psql(db, "-q", "-f", f)
     return steps, after
 
 
