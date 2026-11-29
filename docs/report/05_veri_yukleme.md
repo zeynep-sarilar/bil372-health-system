@@ -1,8 +1,8 @@
 # 5.x Veri Yükleme
 
 > Yazan: Zeynep Sarılar. Bölüm numarası rapor birleştirilirken kesinleşecek.
-> **[Delfin]** ve **[İpek]** ile işaretli yerler, Visit/Diagnosis/Prescription ve
-> LabResult/DataShare üreticileri tamamlanınca doldurulacak.
+> Satır sayıları ve ölçümler tüm modüllerin verisiyle alınmıştır. **[Delfin]** ve **[İpek]**
+> ile işaretli yerlere kendi üreticilerinin kurallarını yazacaklar.
 
 ## 5.x.1 Gereksinim
 
@@ -11,7 +11,16 @@ Proje tanımı, ana tablolarda en az **250.000 satır** bulunmasını ve verinin
 verisi kullanılamayacağı için tüm veri **sentetik** olarak üretilmiştir. TC kimlik numarası,
 telefon ve e-posta adresleri tamamen sahtedir, şifreler hash'lenmiş olarak saklanır.
 
-Bu şartın uygulandığı büyük tablolar: `Appointment`, `Visit`, `Diagnosis`, `LabResult`.
+Bu şartın uygulandığı büyük tablolar ve tam ölçekteki (`--scale full`) satır sayıları:
+
+| Tablo | Satır | ≥ 250.000 |
+|---|---:|:---:|
+| Appointment | 360.447 | ✓ |
+| Visit | 262.824 | ✓ |
+| Diagnosis | 354.946 | ✓ |
+| LabResult | 314.879 | ✓ |
+
+Toplamda 18 tabloya yaklaşık 2,25 milyon satır yüklenir (tüm tablolar 5.x.6'da).
 
 İşlem iki adımdan oluşur:
 
@@ -20,7 +29,7 @@ Bu şartın uygulandığı büyük tablolar: `Appointment`, `Visit`, `Diagnosis`
 python3 data/generate.py --scale full  psql -d bil372 -f data/load.sql
         │                                      │
         ▼                                      ▼
-data/out/<tablo>.csv (17 dosya)  ──►  PostgreSQL tabloları (\copy)
+data/out/<tablo>.csv (18 dosya)  ──►  PostgreSQL tabloları (\copy)
 ```
 
 ## 5.x.2 Yöntem seçimi
@@ -45,7 +54,7 @@ grup üyelerinin ek paket kurması gerekmez.
 |---|---|---|
 | `core.py` | Person, Patient, Doctor, Admin, Institution, Department, InstitutionDepartment | Zeynep |
 | `appointments.py` | DoctorSchedule, Appointment | Zeynep |
-| `visits.py` | Visit, Diagnosis, Medicine, Prescription, PrescriptionItem | Delfin |
+| `visits.py` | Visit, IcdCode, Diagnosis, Medicine, Prescription, PrescriptionItem | Delfin |
 | `labs.py` | LabTest, LabResult, DataShare | İpek |
 
 Modüller bu sırayla çalışır; her modül, öncekilerin ürettiği bilgileri (ör. doktor listesi,
@@ -53,14 +62,16 @@ tamamlanan randevular) ortak bir bağlam nesnesinden (`ctx.shared`) okur. Ortak 
 `data/gen/common.py` dosyasındadır:
 
 - **Sabit seed (372):** Aynı komut her çalıştırıldığında bayt bayt aynı CSV dosyalarını üretir
-  (17 dosyanın tamamı karşılaştırılarak doğrulandı). Her modülün kendi rastgele sayı üreteci
+  (18 dosyanın tamamı karşılaştırılarak doğrulandı). Her modülün kendi rastgele sayı üreteci
   vardır (`ctx.rng_for("appointments")`); böylece bir modülde yapılan değişiklik diğer modüllerin
-  verisini değiştirmez. Raporda ve demoda gösterilen sonuçlar herkesin bilgisayarında aynıdır.
+  verisini değiştirmez. Bu da doğrulandı: muayene ve tahlil üreticileri eklendikten sonra kişi,
+  kurum, slot ve randevu dosyaları öncekiyle bayt bayt aynı kaldı. Raporda ve demoda gösterilen
+  sonuçlar herkesin bilgisayarında aynıdır.
 - **ID'leri üretici verir:** Satırlar veritabanına girmeden önce birbirine yabancı anahtarla
   bağlanabilsin diye ID'ler `SERIAL` sayaçlarına bırakılmaz. Yüklemeden sonra `setval` ile
   sayaçlar en büyük ID'nin ötesine alınır; uygulamanın ekleyeceği yeni satırlar çakışmaz.
 - **Satırlar belleğe toplanmaz:** Her satır üretildiği anda dosyaya yazılır. Tam ölçekte
-  üretim yaklaşık 74 MB bellekle tamamlanır.
+  üretim (2,25 milyon satır) yaklaşık 120 MB bellekle tamamlanır.
 - **Şifre hash havuzu:** Tüm sentetik kullanıcıların şifresi aynıdır (demo için). Şifreler
   PBKDF2-SHA256 (120.000 iterasyon) ile, uygulamadaki doğrulamayla aynı biçimde hash'lenir.
   60.000 kişi için ayrı ayrı hesaplamak dakikalar süreceğinden farklı salt'larla 64 hash'lik
@@ -108,7 +119,8 @@ bir randevu sistemini taklit eden kurallarla üretilmiştir.
 
 Ortaya çıkan durum dağılımı: TAMAMLANDI %72,9 · GELMEDI %12,8 · IPTAL %7,8 · ALINDI %6,5.
 Muayene (Visit) yalnızca TAMAMLANDI randevulardan üretileceği için randevu hedefi 360.000
-olarak seçilmiştir; böylece Visit tablosu da 250.000 satırı geçer (~262.800).
+olarak seçilmiştir; böylece Visit tablosu da 250.000 satırı geçer (262.824 muayene; her biri bir
+TAMAMLANDI randevuya karşılık gelir).
 
 ### Muayene, tanı ve reçete (`visits.py`)
 
@@ -130,8 +142,8 @@ olarak seçilmiştir; böylece Visit tablosu da 250.000 satırı geçer (~262.80
   tabloları arasındaki "disjoint + total" kuralını denetleyen trigger, COMMIT anında çalışır.
   Person ve alt tablosu ayrı `\copy` komutlarıyla yüklendiği için ara durumda kural geçici olarak
   bozuktur; denetim COMMIT'e ertelendiği için yükleme mümkün olur. Bu nedenle yüklemenin tek
-  transaction olması zorunludur. (Ölçümde COMMIT ~0,6 sn sürmektedir; bu süre büyük ölçüde
-  60.405 kişi için yapılan bu denetimdir.)
+  transaction olması zorunludur. (Ölçümde COMMIT ~1,5 sn sürmektedir; bu süre ertelenmiş
+  denetimleri ve yüklenen verinin kalıcı hâle getirilmesini içerir.)
 - **Sayaçların güncellenmesi:** `setval` ile tüm `SERIAL` sayaçları en büyük ID'ye çekilir.
 - **`ANALYZE`:** Yüklemeden sonra planlayıcı istatistikleri güncellenir; aksi hâlde
   `EXPLAIN` çıktıları ve planlayıcının indeks seçimi gerçeği yansıtmaz.
@@ -149,39 +161,64 @@ tura %50'ye varan fark gösterdi. Süreler donanıma göre değişir; ham çıkt
 
 ### Satır sayıları (`--scale full`)
 
-| Tablo | Satır |
-|---|---:|
-| Person | 60.405 |
-| Patient | 60.000 |
-| Doctor | 400 |
-| Admin | 5 |
-| Institution | 25 |
-| Department | 15 |
-| InstitutionDepartment | 223 |
-| DoctorSchedule | 426.001 |
-| **Appointment** | **360.447** |
-| **Visit** | **[Delfin]** |
-| **Diagnosis** | **[Delfin]** |
-| Medicine / Prescription / PrescriptionItem | **[Delfin]** |
-| LabTest | **[İpek]** |
-| **LabResult** | **[İpek]** |
-| DataShare | **[İpek]** |
+| Tablo | Satır | Modül |
+|---|---:|---|
+| DoctorSchedule | 426.001 | Randevu |
+| **Appointment** | **360.447** | Randevu |
+| **Diagnosis** | **354.946** | Muayene |
+| **LabResult** | **314.879** | Tahlil |
+| **Visit** | **262.824** | Muayene |
+| PrescriptionItem | 246.577 | Reçete |
+| Prescription | 135.557 | Reçete |
+| Person | 60.405 | Kimlik |
+| Patient | 60.000 | Kimlik |
+| DataShare | 22.627 | Paylaşım |
+| Doctor | 400 | Kimlik |
+| InstitutionDepartment | 223 | Kurum |
+| IcdCode | 69 | Muayene |
+| Medicine | 69 | Reçete |
+| Institution | 25 | Kurum |
+| LabTest | 25 | Tahlil |
+| Department | 15 | Kurum |
+| Admin | 5 | Kimlik |
+| **Toplam** | **2.245.094** | |
 
-CSV dosyalarının toplam boyutu 52 MB, yüklenmiş veritabanının boyutu 123 MB'tır
-(randevu modülü verisiyle; diğer modüller eklenince güncellenecek).
+CSV dosyalarının toplam boyutu 106 MB, yüklenmiş veritabanının boyutu (indeksler dahil)
+yaklaşık 300 MB'tır.
 
 ### Üretim ve yükleme süreleri
 
+Üretim 14,9 sn sürer (core 1,0 · appointments 5,1 · visits 4,5 · labs 2,5 sn). Yükleme
+(`data/load.sql`, 5 turun ortancası):
+
 | Adım | Süre (ortanca) | Aralık |
 |---|---:|---:|
-| Üretim (`generate.py --scale full`) | 6,7 sn | — |
-| `\copy` Person (60.405) | 0,43 sn | 0,41 – 0,50 sn |
-| `\copy` Patient (60.000) | 0,53 sn | 0,52 – 0,57 sn |
-| `\copy` DoctorSchedule (426.001) | 1,85 sn | 1,82 – 1,92 sn |
-| `\copy` Appointment (360.447) | 3,65 sn | 3,59 – 4,07 sn |
-| COMMIT (ertelenmiş özelleştirme denetimi) | 0,62 sn | 0,61 – 0,65 sn |
-| `ANALYZE` | 0,82 sn | 0,50 – 0,84 sn |
-| **Yükleme toplamı** | **7,92 sn** | 7,48 – 8,22 sn |
+| `\copy` Person (60.405) | 0,48 sn | 0,43 – 0,71 sn |
+| `\copy` Patient (60.000) | 0,58 sn | 0,55 – 0,91 sn |
+| `\copy` DoctorSchedule (426.001) | 1,95 sn | 1,86 – 3,02 sn |
+| `\copy` Appointment (360.447) | 4,36 sn | 3,94 – 6,10 sn |
+| `\copy` Visit (262.824) | 8,19 sn | 8,08 – 8,50 sn |
+| `\copy` Diagnosis (354.946) | 3,06 sn | 3,04 – 3,26 sn |
+| `\copy` Prescription (135.557) | 1,40 sn | 1,35 – 1,46 sn |
+| `\copy` PrescriptionItem (246.577) | 1,78 sn | 1,77 – 1,80 sn |
+| `\copy` LabResult (314.879) | 3,06 sn | 2,76 – 6,86 sn |
+| `\copy` DataShare (22.627) | 0,17 sn | 0,17 – 0,19 sn |
+| COMMIT (ertelenmiş denetimler) | 1,53 sn | 1,49 – 1,64 sn |
+| `ANALYZE` | 0,81 sn | 0,79 – 2,00 sn |
+| **Yükleme toplamı** | **28,33 sn** | 26,87 – 32,08 sn |
+
+Satır başına en pahalı tablo **Visit**'tir: 262.824 satır 8,2 sn sürerken daha büyük
+Appointment (360.447 satır) 4,4 sn sürer. Visit'e yazılan her satırda:
+
+- **Tutarlılık trigger'ı** (`01_triggers.sql`, `trg_visit_consistency`) iki sorgu çalıştırır:
+  randevudaki hasta ve slotun doktoru (Appointment ⨝ DoctorSchedule) ile doktorun kurumu
+  (Doctor). Visit, trigger kapatılarak ayrıca yüklendiğinde süre 8,7 sn'den 6,7 sn'ye indi
+  (3 turdan 2'si; biri gürültülüydü): **trigger'ın payı ~2 sn, yani ~%23'tür.** Bu,
+  `patient_id`/`doctor_id`/`institution_id` sütunlarının bilinçli denormalizasyonunun yazma
+  tarafındaki maliyetidir; karşılığında okuma sorguları JOIN zincirinden kurtulur.
+- Kalan süre büyük olasılıkla tablonun **4 yabancı anahtarının** (Appointment'ta 2) satır
+  başına denetiminden ve **4 indeksin** (PK, `UNIQUE (appointment_id)`, iki ikincil indeks)
+  bakımından gelir; bu ikisi ayrıca ölçülmemiştir.
 
 ### COPY ile INSERT karşılaştırması
 
@@ -190,14 +227,14 @@ dört yöntemle yüklendi:
 
 | Yöntem | Süre | `\copy`'ye göre |
 |---|---:|---:|
-| `\copy` | 0,09 sn | 1× |
-| Çok satırlı INSERT (1.000 satırlık gruplar, tek transaction) | 0,14 sn | ~2× |
-| Satır satır INSERT, tek transaction | 1,48 sn | ~17× |
-| Satır satır INSERT, her satır ayrı transaction | 64,4 sn | ~750× |
+| `\copy` | 0,10 sn | 1× |
+| Çok satırlı INSERT (1.000 satırlık gruplar, tek transaction) | 0,15 sn | ~1,5× |
+| Satır satır INSERT, tek transaction | 1,90 sn | ~19× |
+| Satır satır INSERT, her satır ayrı transaction | 73,8 sn | ~710× |
 
-Bu karşılaştırma tekrarlandığında da aynı sonucu verdi (son yöntem için 64–81 sn, ~750–800×).
-Son yöntemle 360.447 randevunun yüklenmesi yaklaşık **20 dakika** sürerdi; `\copy` ile 4
-saniyenin altındadır. Farkın en büyük kaynağı her satırdaki COMMIT'tir: her COMMIT'te
+Bu karşılaştırma dört kez tekrarlandı ve her seferinde aynı tabloyu verdi (son yöntem için
+64–81 sn, `\copy`'nin ~710–800 katı). Son yöntemle 360.447 randevunun yüklenmesi
+**20–25 dakika** sürerdi; `\copy` ile 5 saniyenin altındadır. Farkın en büyük kaynağı her satırdaki COMMIT'tir: her COMMIT'te
 PostgreSQL, verinin kalıcı olması için işlem günlüğünü (WAL) diske yazar ve yazmanın
 bitmesini bekler. Satırları tek transaction'da toplamak bu maliyeti bir kez öder; `COPY` ise
 ayrıca her satır için SQL ayrıştırma ve planlama maliyetini de ortadan kaldırır.
@@ -210,22 +247,42 @@ satırda tek tek güncellenmek yerine bir kez, sıralı olarak kurulur. İki sen
 
 | Senaryo | Yükleme | `02_indexes.sql` | Toplam (ortanca) | Aralık |
 |---|---:|---:|---:|---:|
-| A: indeksler önce (`setup.sql` sırası) | 7,92 sn | — | 7,92 sn | 7,48 – 8,22 sn |
-| B: `02_indexes.sql` yüklemeden sonra | 7,52 sn | 0,17 sn | 7,70 sn | 7,12 – 10,80 sn |
+| A: indeksler önce (`setup.sql` sırası) | 28,33 sn | — | 28,33 sn | 26,87 – 32,08 sn |
+| B: `02_indexes.sql` yüklemeden sonra | 24,32 sn | 0,72 sn | **25,05 sn** | 24,12 – 28,29 sn |
 
-**Bu veri boyutunda anlamlı bir fark yoktur:** ortancalar arasındaki ~%3'lük fark, ölçümlerin
-kendi dalgalanmasından küçüktür ve iki senaryonun aralıkları üst üste biner. (Ön denemelerde
-tek tek çalıştırmalara bakıldığında B bir seferinde A'dan %5 hızlı, bir başka seferinde %26
-yavaş çıktı; tek ölçümle iki zıt sonuca da varılabilirdi.)
+**İndeksleri sonradan kurmak toplam süreyi ~%12 kısaltır.** Yüklemede kazanılan 4 saniyenin
+yanında, 7 indeksin veriden sonra kurulması yalnızca 0,72 sn sürer. Kazanç, indeksi olan
+tablolarda görülür (ortanca, A → B):
 
-Bunun nedeni, `02_indexes.sql`'deki indekslerden yalnızca birinin
-(`idx_appointment_patient_status`) yüklenen büyük bir tabloya ait olmasıdır; sonradan
-kurulması yalnızca 0,17 sn sürer. Diğerleri henüz boş modül tablolarındadır. Yükleme
-süresinin asıl kısmını oluşturan primary key, UNIQUE kısıtları ve partial unique index ise
-şemanın parçasıdır ve **yükleme sırasında da gerekir**: veri bütünlüğünü (ör. bir slotta tek
-aktif randevu) yükleme anında denetlerler. Bu nedenle kurulum sırası değiştirilmemiştir. Visit,
-Diagnosis ve LabResult da yüklendiğinde (her biri ≥250.000 satır ve kendi indeksleriyle)
-ölçüm tekrarlanacaktır.
+| Tablo | `02_indexes.sql`'deki indeksi | A | B |
+|---|---|---:|---:|
+| Appointment | `(patient_id, status)` | 4,36 sn | 3,23 sn |
+| Visit | `(patient_id, visit_date)`, `(doctor_id, visit_date)` | 8,19 sn | 7,14 sn |
+| LabResult | `(visit_id)`, `(test_id, result_date)` | 3,06 sn | 2,57 sn |
+| Prescription | `(visit_id)` | 1,40 sn | 1,25 sn |
+| Diagnosis | `(visit_id)` | 3,06 sn | 3,19 sn |
+| DoctorSchedule, PrescriptionItem, Person, Patient | yok | ≈ | ≈ |
+
+İndeksi olmayan tablolarda süreler değişmemiştir; bu, farkın gerçekten indeks bakımından
+geldiğini gösteren bir kontrol grubudur. Diagnosis'te ise beklenen kazanç görülmemiştir;
+nedeni bu ölçümle ayrıştırılamamıştır.
+
+**Veri boyutunun etkisi:** Aynı deney yalnızca randevu modülünün verisiyle (2 büyük tablo)
+yapıldığında anlamlı bir fark çıkmamıştı (7,92 sn'ye karşı 7,70 sn, aralıklar tamamen
+örtüşüyordu): o anda `02_indexes.sql`'deki indekslerden yalnızca biri dolu bir tabloya aitti.
+Ayrıca tek tek çalıştırmalara bakıldığında B bir seferinde %5 hızlı, bir başka seferinde %26
+yavaş çıkmıştı. Tekrarlı ölçüm yapılmasının nedeni budur.
+
+**Neden kurulum sırası değiştirilmedi?** `setup.sql`, boş bir veritabanını tek komutla
+kullanıma hazır hâle getirir; geliştirme sırasında küçük veriyle ya da hiç veri yüklemeden de
+kullanılır. Kazanç (tam veride ~3 sn) bu sadeliği bozmaya değmez. Deney yalnızca
+`02_indexes.sql`'deki performans indekslerini kapsar. Primary key, UNIQUE kısıtları ve partial
+unique index de teknik olarak yüklemeden sonra (`ALTER TABLE ... ADD CONSTRAINT`,
+`CREATE UNIQUE INDEX`) kurulabilirdi; ancak bu durumda hatalı bir satır (ör. bir slotta iki
+aktif randevu) yükleme anında değil, en sonda fark edilir ve hangi satırın sorunlu olduğunu
+bulmak zorlaşır. Bu nedenle şemanın parçası olarak yükleme sırasında da yerinde tutulmuştur.
+Çok daha büyük bir veri için önerilen sıra B senaryosudur (`00_schema` → `01_triggers` →
+yükleme → `02_indexes` → `03_views` → `04_roles`).
 
 ## 5.x.7 Doğrulama
 
@@ -233,6 +290,8 @@ Yüklenen veri üzerinde aşağıdaki kontroller çalıştırıldı; hepsi **0**
 
 | Kontrol | Hatalı satır |
 |---|---:|
+| Visit sayısı ≠ TAMAMLANDI randevu sayısı (262.824 = 262.824) | 0 |
+| TAMAMLANDI olmayan randevuya bağlı Visit | 0 |
 | `is_available` ile slottaki aktif randevu tutarsız | 0 |
 | Randevu, slot saatinden sonra alınmış | 0 |
 | Gelecekteki randevu TAMAMLANDI/GELMEDI | 0 |
@@ -241,9 +300,10 @@ Yüklenen veri üzerinde aşağıdaki kontroller çalıştırıldı; hepsi **0**
 | Hafta sonu ya da resmî tatilde slot | 0 |
 | `99` ile başlamayan TC no, `@ornek.test`/`@demo.test` dışı e-posta | 0 |
 
-Ayrıca şemadaki kısıtlar (CHECK, FK, partial unique index, özelleştirme trigger'ı) yükleme
-sırasında zaten denetlenir; yükleme hatasız tamamlandığı için veri bu kısıtların hepsini
-sağlamaktadır.
+Ayrıca şemadaki kısıtlar (CHECK, FK, partial unique index, özelleştirme ve Visit tutarlılık
+trigger'ları) yükleme sırasında zaten denetlenir; yükleme hatasız tamamlandığı için veri bu
+kısıtların hepsini sağlamaktadır. Tam veri yüklenmiş veritabanında `db/tests/schema_test.sql`'in
+30 kontrolünün tamamı da geçmektedir.
 
 ## Çalıştırma
 
