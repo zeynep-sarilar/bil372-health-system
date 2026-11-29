@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Muayene Geçmişi')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <h1>Muayene Geçmişi</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+    <p class="muted" th:text="'Toplam ' + ${total} + ' muayene. En yeni muayene en üstte.'"></p>
+
+    <p th:if="${#lists.isEmpty(visits)}">Henüz muayene kaydınız yok.</p>
+    <table th:unless="${#lists.isEmpty(visits)}">
+        <tr><th>Tarih</th><th>Doktor</th><th>Poliklinik / Kurum</th><th>Şikâyet</th><th>Tanılar</th><th>Reçete</th></tr>
+        <tr th:each="v : ${visits}">
+            <td th:text="${#dates.format(v.visit_date, 'dd.MM.yyyy HH:mm')}"></td>
+            <td th:text="${v.doctor_name}"></td>
+            <td><span th:text="${v.department_name}"></span><br>
+                <span class="muted" th:text="${v.institution_name}"></span></td>
+            <td><span th:text="${v.complaint}"></span>
+                <div class="muted" th:if="${v.notes != null}" th:text="${v.notes}"></div></td>
+            <td th:text="${v.diagnoses}"></td>
+            <td>
+                <a th:if="${v.prescription_count > 0}" th:href="@{/patient/prescriptions}"
+                   class="badge ok" th:text="${v.prescription_count} + ' reçete'"></a>
+                <span th:if="${v.prescription_count == 0}" class="badge">yok</span>
+            </td>
+        </tr>
+    </table>
+
+    <div class="pager">
+        <a th:if="${page > 0}" th:href="@{/patient/visits(page=${page - 1})}">&larr; Daha yeni</a>
+        <span class="muted" th:text="'Sayfa ' + ${page + 1}"></span>
+        <a th:if="${hasNext}" th:href="@{/patient/visits(page=${page + 1})}">Daha eski &rarr;</a>
+    </div>
+</main>
+</body>
+</html>
