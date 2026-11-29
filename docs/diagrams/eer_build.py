@@ -11,7 +11,7 @@ Kullanım (Graphviz gerekir: `dot` komutu):
     python3 docs/diagrams/eer_build.py
 
 Gösterim:
-    dikdörtgen          varlık          çift çerçeve: zayıf varlık
+    dikdörtgen          varlık          çift çerçeve: zayıf varlık (SLOT)
     elips               öznitelik       altı çizili: anahtar, kesikli altı çizili: kısmi anahtar,
                                         çift çerçeve: çok değerli, kesikli çerçeve: türetilmiş
     eşkenar dörtgen     ilişki          çift çerçeve: tanımlayıcı (identifying) ilişki
@@ -46,7 +46,7 @@ ENTITIES = {
     "APPOINTMENT": dict(attrs=[("appointment_id", "key"), ("status", ""), ("created_at", ""),
                                ("cancelled_at", "")]),
     "VISIT":       dict(attrs=[("visit_id", "key"), ("visit_date", ""), ("complaint", ""), ("notes", "")]),
-    "DIAGNOSIS":   dict(weak=True, attrs=[("icd_code", "pkey"), ("description", "")]),
+    "ICD_CODE":    dict(attrs=[("icd_code", "key"), ("name     ", "")]),
     "PRESCRIPTION": dict(attrs=[("prescription_id", "key"), ("prescription_no", ""), ("issued_at", "")]),
     "MEDICINE":    dict(attrs=[("medicine_id", "key"), ("name   ", ""), ("active_ingredient", ""), ("form", "")]),
     "LAB_TEST":    dict(attrs=[("test_id", "key"), ("name    ", ""), ("unit", ""),
@@ -65,7 +65,8 @@ RELATIONSHIPS = {
     "FOR_SLOT":      dict(ends=[("SLOT", "(0,N)", False), ("APPOINTMENT", "(1,1)", True)]),
     "RESULTS_IN":    dict(ends=[("APPOINTMENT", "(0,1)", False), ("VISIT", "(1,1)", True)]),
     "HELD_AT":       dict(ends=[("VISIT", "(1,1)", True), ("INSTITUTION", "(0,N)", False)]),
-    "HAS_DIAGNOSIS": dict(identifying=True, ends=[("VISIT", "(0,N)", False), ("DIAGNOSIS", "(1,1)", True)]),
+    "DIAGNOSIS":     dict(ends=[("VISIT", "(0,N)", False), ("ICD_CODE", "(0,N)", False)],
+                          attrs=[("note", "")]),
     "WRITTEN_IN":    dict(ends=[("VISIT", "(0,N)", False), ("PRESCRIPTION", "(1,1)", True)]),
     "CONTAINS":      dict(ends=[("PRESCRIPTION", "(1,N)", True), ("MEDICINE", "(0,N)", False)],
                           attrs=[("dose", ""), ("frequency", ""), ("duration_days", "")]),

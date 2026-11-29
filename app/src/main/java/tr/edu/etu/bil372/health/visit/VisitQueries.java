@@ -15,8 +15,11 @@ final class VisitQueries {
     /** Muayenenin tanıları. */
     static List<Map<String, Object>> diagnoses(Connection conn, int visitId) throws SQLException {
         return Rows.list(conn, """
-            SELECT diagnosis_id, icd_code, description
-              FROM Diagnosis WHERE visit_id = ? ORDER BY diagnosis_id
+            SELECT dg.diagnosis_id, dg.icd_code, ic.name, dg.note
+              FROM Diagnosis dg
+              JOIN IcdCode ic ON ic.icd_code = dg.icd_code
+             WHERE dg.visit_id = ?
+             ORDER BY dg.diagnosis_id
             """, visitId);
     }
 
