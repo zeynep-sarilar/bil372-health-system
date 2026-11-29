@@ -164,6 +164,17 @@ sözleşmedir, değişikliği grupça konuşulur.
 - **Git işlemleri onaylı.** Commit mesajı, PR başlığı ve PR açıklaması önerilebilir; ancak commit,
   push, branch açma, PR açma/düzenleme kullanıcıya metin gösterilip açık onay alınmadan yapılmaz.
   Her işlem için ayrı onay gerekir.
+- **Commit yazarı ve imza:** Commit'ler kullanıcının kendi git kimliğiyle atılır; `git config` ile
+  kimlik değiştirilmez. Commit mesajına, PR açıklamasına ya da herhangi bir dosyaya
+  `Co-Authored-By: Claude`, `Claude-Session:`, "Generated with Claude Code" gibi satırlar
+  **eklenmez**. Git kimliği kullanıcınınki değilse (ör. claude.ai/code bulut oturumu) commit
+  atılmaz; değişiklik kullanıcıya bırakılır.
+- **Geçmişi değiştiren işlem yok:** Paylaşılan dallarda `push --force`, `rebase`, `reset --hard`,
+  `filter-branch` vb. grup kararı olmadan yapılmaz.
+- **29.11.2026'da `main`'in geçmişi yeniden yazıldı** (Claude yazarlı 3 commit düzeltildi).
+  O tarihten önce açılmış yerel dallar ve eski `main` (`7a2d78e`) kullanılmaz. Yerel `main`
+  eskiyse düz `git pull` yerine `git fetch origin` + `git reset --hard origin/main`.
+  Yeni iş her zaman güncel `main`'den açılır.
 - **CLAUDE.md ve CLAUDE.local.md'yi sormadan değiştirme.** Değişiklik gerekiyorsa önce öner, onay al.
 - **Git akışı:** iskelet `main`'e; sonrasında her iş kendi dalında (`feature/...`, `docs/...`), kısa ömürlü,
   PR ile `main`'e birleşir.
