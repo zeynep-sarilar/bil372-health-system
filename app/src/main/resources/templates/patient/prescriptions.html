@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Reçetelerim')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <h1>Reçetelerim</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+    <div class="toolbar">
+        <a class="btn" th:if="${filter == 'all'}" th:href="@{/patient/prescriptions(filter='active')}">Yalnızca kullanımdakiler</a>
+        <a class="btn" th:if="${filter == 'active'}" th:href="@{/patient/prescriptions}">Tüm reçeteler</a>
+        <span class="muted" th:text="${#lists.size(prescriptions)} + ' reçete'"></span>
+    </div>
+
+    <p th:if="${#lists.isEmpty(prescriptions)}">Gösterilecek reçete yok.</p>
+    <div class="card rx" th:each="p : ${prescriptions}">
+        <h3>
+            <span th:text="${p.prescription_no}"></span>
+            <span class="badge ok" th:if="${p.is_active}">kullanımda</span>
+        </h3>
+        <div class="muted">
+            <span th:text="${#dates.format(p.issued_at, 'dd.MM.yyyy HH:mm')}"></span> ·
+            <span th:text="${p.doctor_name}"></span>
+        </div>
+        <table>
+            <tr><th>İlaç</th><th>Etken madde</th><th>Doz</th><th>Sıklık</th><th>Süre</th><th>Bitiş</th></tr>
+            <tr th:each="it : ${p.items}">
+                <td th:text="${it.medicine_name}"></td>
+                <td th:text="${it.active_ingredient}"></td>
+                <td th:text="${it.dose}"></td>
+                <td th:text="${it.frequency}"></td>
+                <td th:text="${it.duration_days != null} ? ${it.duration_days} + ' gün' : ''"></td>
+                <td><span th:text="${it.ends_on}"></span>
+                    <span class="badge ok" th:if="${it.is_active}">sürüyor</span></td>
+            </tr>
+        </table>
+    </div>
+</main>
+</body>
+</html>
