@@ -10,15 +10,15 @@ Elmasri & Navathe'nin 7 adımlı ER→ilişkisel eşleme algoritması ve özelle
 
 | Adım | EER yapısı | Sonuç |
 |---|---|---|
-| 1. Güçlü varlıklar | PERSON, INSTITUTION, DEPARTMENT, APPOINTMENT, VISIT, PRESCRIPTION, MEDICINE, LAB_TEST, LAB_RESULT, DATA_SHARE | Her biri bir tablo. Bileşik öznitelikler (`name`, `address`, `ref_range`) bileşenlerine açıldı; türetilmiş `age` saklanmadı |
-| 2. Zayıf varlıklar | SLOT → `DoctorSchedule`, DIAGNOSIS → `Diagnosis` | Sahibin anahtarı yabancı anahtar olarak eklendi (`doctor_id`, `visit_id`). Kısa ve kararlı bir satır kimliği için yapay anahtar (`slot_id`, `diagnosis_id`) verildi; SLOT'un doğal anahtarı `UNIQUE (doctor_id, slot_start)` olarak korundu |
+| 1. Güçlü varlıklar | PERSON, INSTITUTION, DEPARTMENT, APPOINTMENT, VISIT, PRESCRIPTION, MEDICINE, ICD_CODE → `IcdCode`, LAB_TEST, LAB_RESULT, DATA_SHARE | Her biri bir tablo. Bileşik öznitelikler (`name`, `address`, `ref_range`) bileşenlerine açıldı; türetilmiş `age` saklanmadı |
+| 2. Zayıf varlıklar | SLOT → `DoctorSchedule` | Sahibin anahtarı yabancı anahtar olarak eklendi (`doctor_id`). Kısa ve kararlı bir satır kimliği için yapay anahtar `slot_id` verildi; doğal anahtar `UNIQUE (doctor_id, slot_start)` olarak korundu |
 | 3. 1:1 ilişkiler | RESULTS_IN | Tam katılan taraf VISIT'e `appointment_id` yabancı anahtarı + UNIQUE + NOT NULL |
 | 4. 1:N ilişkiler | FAMILY_DOCTOR, BOOKS, FOR_SLOT, HELD_AT, WRITTEN_IN, ORDERED_IN, OF_TEST, GRANTS, GRANTED_TO | N tarafına yabancı anahtar. Tam katılım → NOT NULL |
-| 5. M:N ilişkiler | OFFERS → `InstitutionDepartment`, CONTAINS → `PrescriptionItem` | İki tarafın anahtarından oluşan bileşik birincil anahtarlı ayrı tablo; CONTAINS'in öznitelikleri (`dose`, `frequency`, `duration_days`) bu tabloya |
+| 5. M:N ilişkiler | OFFERS → `InstitutionDepartment`, CONTAINS → `PrescriptionItem`, DIAGNOSIS → `Diagnosis` | İki tarafın anahtarlarıyla ayrı tablo; ilişkinin öznitelikleri (`dose`, `frequency`, `duration_days`; `note`) bu tabloya. `Diagnosis`'e ayrıca yapay anahtar `diagnosis_id` verildi (tahlil ve RLS politikaları satıra tek sayıyla başvurur); iki tarafın anahtarı `UNIQUE (visit_id, icd_code)` olarak korunur |
 | — Birleştirme | WORKS_IN → OFFERS | `Doctor(institution_id, department_id)` → `InstitutionDepartment` **bileşik** yabancı anahtar. Böylece bir doktor yalnızca kurumunda gerçekten bulunan bir polikliniğe atanabilir |
 | 8. Özelleştirme | PERSON → PATIENT / DOCTOR / ADMIN | **8A seçeneği:** üst sınıf için bir tablo, her alt sınıf için ayrı tablo; alt sınıfın birincil anahtarı aynı zamanda `Person`'a yabancı anahtar. 8C (tek tablo + boş sütunlar) seçilmedi çünkü hastaların `diploma_no`, doktorların `blood_type` sütunu hep NULL kalırdı; alt sınıflara özgü ilişkiler (ör. `Appointment.patient_id → Patient`) de doğrudan doğru alt sınıfı gösteremezdi |
 
-Sonuç: 17 tablo. Silme kuralları ve kısıtlar Bölüm 5'te.
+Sonuç: 18 tablo. Silme kuralları ve kısıtlar Bölüm 5'te.
 
 ## 4.2 Fonksiyonel bağımlılıklar
 
@@ -37,7 +37,8 @@ Bir tablo BCNF'dedir ancak ve ancak her önemsiz olmayan FD'nin sol tarafı bir 
 | DoctorSchedule | `slot_id`, `(doctor_id, slot_start)` | Yok | BCNF |
 | Appointment | `appointment_id` | Yok (bkz. 4.4: aktif slot kuralı FD değil) | BCNF |
 | Visit | `visit_id`, `appointment_id` | `appointment_id → patient_id, doctor_id, institution_id` (sol taraf aday anahtar) | BCNF (bkz. 4.5) |
-| Diagnosis | `diagnosis_id` | `icd_code → description`? (bkz. 4.6) | BCNF ya da 2NF (yoruma bağlı) |
+| IcdCode | `icd_code` | Yok | BCNF |
+| Diagnosis | `diagnosis_id`, `(visit_id, icd_code)` | Yok (tanının adı IcdCode'da; bkz. 4.6) | BCNF |
 | Medicine | `medicine_id` | Yok | BCNF |
 | Prescription | `prescription_id`, `prescription_no` | Yok | BCNF |
 | PrescriptionItem | `(prescription_id, medicine_id)` | Yok | BCNF |
@@ -71,8 +72,8 @@ belirlemiyor. Tasarımda bilinçli olarak kaçınılan örnekler:
 - Randevunun doktoru `Appointment`'ta tutulmaz; `slot_id → doctor_id` zaten `DoctorSchedule`'da.
 
 **BCNF (her determinant bir süper anahtar).** 4.2'deki tabloda görüldüğü gibi, birden fazla aday anahtarı olan
-tablolarda (Person, Doctor, DoctorSchedule, Visit, Prescription) bile tüm FD'lerin sol tarafı bir aday
-anahtardır. Bu yüzden 4.6'daki yorum dışında tüm tablolar BCNF'dedir. 3NF olup BCNF olmayan klasik durum
+tablolarda (Person, Doctor, DoctorSchedule, Visit, Prescription, Diagnosis) bile tüm FD'lerin sol tarafı bir
+aday anahtardır. Bu yüzden tüm tablolar BCNF'dedir. 3NF olup BCNF olmayan klasik durum
 (anahtarın bir parçasını anahtar olmayan bir özniteliğin belirlemesi) hiçbir tabloda yok.
 
 ## 4.4 FD olmayan ama dikkat edilen kurallar
@@ -113,18 +114,35 @@ Slotun boş olup olmadığı, o slotta aktif randevu olup olmamasından türetil
 binlerce slot için her seferinde Appointment'a bakmamak için saklanır. Randevu alma ve iptal transaction'ları
 (TX1, TX2) Appointment ile birlikte bu sütunu da aynı transaction içinde günceller.
 
-## 4.6 Tartışma: `Diagnosis.icd_code → description`
+## 4.6 Normalizasyonla yapılan düzeltme: `Diagnosis` → `IcdCode` + `Diagnosis`
 
-`Diagnosis(diagnosis_id, visit_id, icd_code, description)` tablosunda `description` iki şekilde yorumlanabilir:
+Ara rapordaki tasarımda tanı tablosu `Diagnosis(diagnosis_id, visit_id, icd_code, description)` idi ve
+`description` ICD-10'un standart tanı adını tutuyordu (ör. J06.9 → "Akut üst solunum yolu enfeksiyonu").
 
-- **Doktorun serbest metin açıklaması** ise (ör. "sağ kulakta, 3 gündür"), aynı ICD kodu farklı açıklamalarla
-  yazılabilir; `icd_code → description` FD'si yoktur ve tablo BCNF'dedir.
-- **ICD-10'un standart tanı adı** ise (ör. J06.9 → "Akut üst solunum yolu enfeksiyonu"), `icd_code → description`
-  bir FD'dir. Sol taraf (`icd_code`) anahtar olmadığından `diagnosis_id → icd_code → description` geçişli
-  bağımlılığı oluşur ve tablo **3NF'de değildir** (2NF'dedir). Sonucu: aynı tanı adı yüz binlerce kez tekrar
-  saklanır ve bir adı düzeltmek için binlerce satırı güncellemek gerekir.
+**Sorun.** Bu durumda `icd_code → description` bir fonksiyonel bağımlılıktır. Sol taraf (`icd_code`) bu
+tabloda anahtar olmadığı için `diagnosis_id → icd_code → description` **geçişli bağımlılığı** oluşur; tablo
+2NF'dedir ama **3NF'de (dolayısıyla BCNF'de) değildir**. Sonuçları klasik anomalilerdir:
+- *Fazlalık:* aynı tanı adı tam ölçekte ~355.000 tanı satırında tekrar tekrar saklanır.
+- *Güncelleme anomalisi:* bir tanı adını düzeltmek binlerce satırı güncellemeyi gerektirir; biri unutulursa
+  aynı kodun iki farklı adı olur.
+- *Ekleme anomalisi:* henüz hiçbir muayenede konmamış bir tanı kodu sisteme eklenemez.
 
-Sentetik veride `description` standart tanı adıdır, yani ikinci yorum geçerlidir.
-**[GRUP KARARI BEKLİYOR]** Çözüm ilaçlardaki yapının aynısıdır: `IcdCode(icd_code PK, name)` katalog tablosu,
-`Diagnosis.icd_code → IcdCode` yabancı anahtarı ve `Diagnosis.description` yerine isteğe bağlı doktor notu.
-Bu ayrıştırma kayıpsızdır (ortak sütun `icd_code`, `IcdCode`'un anahtarı) ve bağımlılığı korur.
+**Ayrıştırma.** Tablo, bağımlılığın sol tarafı üzerinden ikiye bölündü:
+
+```
+IcdCode   (icd_code PK, name)
+Diagnosis (diagnosis_id PK, visit_id FK -> Visit, icd_code FK -> IcdCode, note,
+           UNIQUE (visit_id, icd_code))
+```
+
+- **Kayıpsız birleştirme (lossless join):** iki tablonun ortak sütunu `icd_code`, `IcdCode`'un anahtarıdır;
+  bu yüzden `Diagnosis ⨝ IcdCode` eski tabloyu birebir geri verir, sahte satır oluşmaz.
+- **Bağımlılık koruma:** `icd_code → name` artık tamamen `IcdCode` içinde, diğer bağımlılıklar `Diagnosis`
+  içinde kalır; hiçbir FD'yi denetlemek için JOIN gerekmez.
+- `note` sütunu doktorun o tanıya özel serbest notudur (ör. "sağ taraf"); aynı kod farklı muayenelerde farklı
+  notlar alabildiği için `icd_code → note` FD'si yoktur.
+- `UNIQUE (visit_id, icd_code)`: bir muayenede aynı tanı iki kez konamaz (EER'deki M:N ilişkinin anahtarı).
+- Yabancı anahtar sayesinde doktor katalogda olmayan bir kod giremez; uygulamadaki tanı formu kodları bu
+  katalogdan önerir.
+
+Bu yapı, ilaçlar için baştan kullanılan `Medicine` (katalog) + `PrescriptionItem` (ilişki) yapısının aynısıdır.

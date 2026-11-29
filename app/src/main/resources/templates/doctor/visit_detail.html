@@ -20,12 +20,13 @@
     <div class="section">
         <h3>Tanılar</h3>
         <table>
-            <tr><th>ICD kodu</th><th>Açıklama</th></tr>
-            <tr th:each="d : ${diagnoses}"><td th:text="${d.icd_code}"></td><td th:text="${d.description}"></td></tr>
+            <tr><th>ICD kodu</th><th>Tanı</th><th>Not</th></tr>
+            <tr th:each="d : ${diagnoses}"><td th:text="${d.icd_code}"></td><td th:text="${d.name}"></td>
+                <td th:text="${d.note}"></td></tr>
         </table>
         <form class="toolbar" style="margin-top:8px" th:action="@{/doctor/visits/{id}/diagnoses(id=${visit.visit_id})}" method="post">
             <label>ICD kodu <input name="icdCode" list="icd-codes" maxlength="10" required></label>
-            <label>Açıklama <input name="icdDescription"></label>
+            <label>Not <input name="icdNote"></label>
             <button type="submit">Tanı ekle</button>
         </form>
         <datalist th:replace="~{doctor/_dx_datalist :: datalist}"></datalist>

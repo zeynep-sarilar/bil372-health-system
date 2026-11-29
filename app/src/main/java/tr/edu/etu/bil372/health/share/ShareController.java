@@ -295,9 +295,10 @@ public class ShareController {
                            dep.name AS department_name,
                            concat_ws(' ', d.title, dp.first_name, dp.last_name) AS doctor,
                            v.complaint,
-                           (SELECT string_agg(dg.icd_code || coalesce(' ' || dg.description, ''), '; '
+                           (SELECT string_agg(dg.icd_code || ' ' || ic.name, '; '
                                               ORDER BY dg.diagnosis_id)
-                              FROM Diagnosis dg WHERE dg.visit_id = v.visit_id) AS diagnoses
+                              FROM Diagnosis dg JOIN IcdCode ic ON ic.icd_code = dg.icd_code
+                             WHERE dg.visit_id = v.visit_id) AS diagnoses
                       FROM Visit v
                       JOIN Institution i  ON i.institution_id  = v.institution_id
                       JOIN Doctor d       ON d.person_id       = v.doctor_id
