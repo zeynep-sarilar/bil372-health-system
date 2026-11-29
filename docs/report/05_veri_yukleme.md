@@ -302,8 +302,9 @@ Yüklenen veri üzerinde aşağıdaki kontroller çalıştırıldı; hepsi **0**
 
 Ayrıca şemadaki kısıtlar (CHECK, FK, partial unique index, özelleştirme ve Visit tutarlılık
 trigger'ları) yükleme sırasında zaten denetlenir; yükleme hatasız tamamlandığı için veri bu
-kısıtların hepsini sağlamaktadır. Tam veri yüklenmiş veritabanında `db/tests/schema_test.sql`'in
-30 kontrolünün tamamı da geçmektedir.
+kısıtların hepsini sağlamaktadır. Boş bir veritabanında `db/tests/schema_test.sql`'in 25
+kontrolünün tamamı geçmektedir (test sabit kimlikli örnek satırlar eklediği için veri
+yüklemeden önce çalıştırılır).
 
 ## Çalıştırma
 
