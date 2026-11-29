@@ -37,9 +37,13 @@ psql -U postgres -d bil372 -f db/setup.sql
 
 ```bash
 psql -U postgres -d bil372 -f db/tests/schema_test.sql
+psql -U postgres -d bil372 -f db/tests/roles_test.sql
 ```
 
-Her satır `OK` ile başlamalı. Test sonunda ROLLBACK yapar, veritabanında iz bırakmaz.
+Her satır `OK` ile başlamalı. Testler sonunda ROLLBACK yapar, veritabanında iz bırakmaz.
+`roles_test.sql`, `db/04_roles.sql`'deki rolleri (`admin_role`, `doctor_role`, `patient_role`),
+GRANT/REVOKE yetkilerini ve satır düzeyi güvenliği (RLS) `SET ROLE` ile dener; veri yüklenmiş
+veritabanında da çalışır.
 
 **4. Sentetik veriyi üretin ve yükleyin**
 
@@ -78,15 +82,21 @@ Büyük veri (`--scale full`) yüklendikten sonra:
 # Analitik sorgular (db/queries/)
 psql -U postgres -d bil372 -f db/queries/q1_doctor_monthly_rank.sql
 psql -U postgres -d bil372 -f db/queries/q2_high_no_show_departments.sql
+psql -U postgres -d bil372 -f db/queries/q4_out_of_range_lab_patients.sql
+psql -U postgres -d bil372 -f db/queries/q5_recent_share_doctor_rank.sql
 
 # İndeksli / indekssiz EXPLAIN (ANALYZE, BUFFERS) karşılaştırması (db/perf/)
 psql -U postgres -d bil372 -f db/perf/appointment_index_perf.sql > db/perf/appointment_index_perf.out.txt
+psql -U postgres -d bil372 -f db/perf/lab_index_perf.sql > db/perf/lab_index_perf.out.txt
 
 # Veri yükleme ölçümleri: COPY/INSERT karşılaştırması, indeksler önce/sonra (~3 dakika)
 # Geçici bir veritabanı (bil372_bench) kullanır; sonuç db/perf/load_benchmark.out.txt
 PGUSER=postgres python3 db/perf/load_benchmark.py --repeat 5
 # Windows (PowerShell): $env:PGUSER="postgres"; python db/perf/load_benchmark.py --repeat 5
 ```
+
+Q5 ve bazı view'lar "şimdi"ye (`LOCALTIMESTAMP`) göre çalışır; sentetik verinin "bugün"ü
+28.11.2026'dır. Bu tarihten çok sonra (ör. demo günü) sonuçlar boşalabilir.
 
 Performans betikleri indeksi `BEGIN; DROP INDEX ...; ROLLBACK;` ile geçici olarak kaldırır;
 betik bitince indeksler yerindedir, veritabanı değişmez.

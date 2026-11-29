@@ -15,8 +15,8 @@
 \ir 02_indexes.sql
 \echo '>> 03_views.sql'
 \ir 03_views.sql
-
--- Modüller hazır oldukça eklenecek:
--- \ir 04_roles.sql
+-- Roller, GRANT/REVOKE ve RLS. View'lara yetki verdiği için 03_views.sql'den sonra gelir.
+\echo '>> 04_roles.sql'
+\ir 04_roles.sql
 
 \echo '>> Kurulum tamam.'
