@@ -1,0 +1,70 @@
+# Veri yükleme ölçümleri
+Tarih: 2026-11-29 23:04 · PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) · Python 3.12.3 · Linux 6.18.58.1-microsoft-standard-WSL2
+
+## Satır sayıları
+| Tablo | Satır |
+|---|---:|
+| doctorschedule | 426.001 |
+| appointment | 360.447 |
+| diagnosis | 354.946 |
+| labresult | 314.879 |
+| visit | 262.824 |
+| prescriptionitem | 246.577 |
+| prescription | 135.557 |
+| person | 60.405 |
+| patient | 60.000 |
+| datashare | 22.627 |
+| doctor | 400 |
+| institutiondepartment | 223 |
+| medicine | 69 |
+| icdcode | 69 |
+| institution | 25 |
+| labtest | 25 |
+| department | 15 |
+| admin | 5 |
+
+Veritabanı boyutu: 296 MB
+
+## Yükleme adımları (Senaryo A: setup.sql sırası, indeksler önce; 5 turun ortancası)
+| Adım | Süre (en düşük – en yüksek) |
+|---|---:|
+| \copy Person (60.405 satır) | 0,48 sn (0,43 sn – 0,71 sn) |
+| \copy Doctor (400 satır) | 0,01 sn (0,01 sn – 0,01 sn) |
+| \copy Patient (60.000 satır) | 0,58 sn (0,55 sn – 0,91 sn) |
+| \copy DoctorSchedule (426.001 satır) | 1,95 sn (1,86 sn – 3,02 sn) |
+| \copy Appointment (360.447 satır) | 4,36 sn (3,94 sn – 6,10 sn) |
+| \copy Visit (262.824 satır) | 8,19 sn (8,08 sn – 8,50 sn) |
+| \copy Diagnosis (354.946 satır) | 3,06 sn (3,04 sn – 3,26 sn) |
+| \copy Prescription (135.557 satır) | 1,40 sn (1,35 sn – 1,46 sn) |
+| \copy PrescriptionItem (246.577 satır) | 1,78 sn (1,77 sn – 1,80 sn) |
+| \copy LabResult (314.879 satır) | 3,06 sn (2,76 sn – 6,86 sn) |
+| \copy DataShare (22.627 satır) | 0,17 sn (0,17 sn – 0,19 sn) |
+| COMMIT | 1,53 sn (1,49 sn – 1,64 sn) |
+| ANALYZE | 0,81 sn (0,79 sn – 2,00 sn) |
+| **Toplam** | **28,33 sn (26,87 sn – 32,08 sn)** |
+
+## İndeksler önce mi sonra mı? (5 turun ortancası)
+| Senaryo | Yükleme | 02_indexes.sql | Toplam (en düşük – en yüksek) |
+|---|---:|---:|---:|
+| A: indeksler önce | 28,33 sn | — | 28,33 sn (26,87 sn – 32,08 sn) |
+| B: indeksler sonra | 24,32 sn | 0,72 sn | 25,05 sn (24,12 sn – 28,29 sn) |
+
+Tablo bazında (A → B, ortanca):
+- \copy Person (60.405 satır): 0,48 sn (0,43 sn – 0,71 sn) → 0,44 sn (0,43 sn – 0,51 sn)
+- \copy Patient (60.000 satır): 0,58 sn (0,55 sn – 0,91 sn) → 0,54 sn (0,53 sn – 0,56 sn)
+- \copy DoctorSchedule (426.001 satır): 1,95 sn (1,86 sn – 3,02 sn) → 1,85 sn (1,82 sn – 2,15 sn)
+- \copy Appointment (360.447 satır): 4,36 sn (3,94 sn – 6,10 sn) → 3,23 sn (3,19 sn – 4,10 sn)
+- \copy Visit (262.824 satır): 8,19 sn (8,08 sn – 8,50 sn) → 7,14 sn (7,02 sn – 8,14 sn)
+- \copy Diagnosis (354.946 satır): 3,06 sn (3,04 sn – 3,26 sn) → 3,19 sn (2,69 sn – 3,43 sn)
+- \copy Prescription (135.557 satır): 1,40 sn (1,35 sn – 1,46 sn) → 1,25 sn (1,24 sn – 1,35 sn)
+- \copy PrescriptionItem (246.577 satır): 1,78 sn (1,77 sn – 1,80 sn) → 1,81 sn (1,72 sn – 1,86 sn)
+- \copy LabResult (314.879 satır): 3,06 sn (2,76 sn – 6,86 sn) → 2,57 sn (2,15 sn – 2,85 sn)
+- \copy DataShare (22.627 satır): 0,17 sn (0,17 sn – 0,19 sn) → 0,16 sn (0,15 sn – 0,19 sn)
+
+## COPY ile INSERT (20.000 Appointment satırı)
+| Yöntem | Süre | \copy'ye göre |
+|---|---:|---:|
+| \copy | 0,10 sn | ~1× |
+| Çok satırlı INSERT (1000'lik gruplar, tek transaction) | 0,15 sn | ~1× |
+| Satır satır INSERT, tek transaction | 1,90 sn | ~18× |
+| Satır satır INSERT, her satır ayrı transaction | 73,76 sn | ~712× |

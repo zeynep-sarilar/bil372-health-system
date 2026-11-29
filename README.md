@@ -88,6 +88,11 @@ psql -U postgres -d bil372 -f db/queries/q5_recent_share_doctor_rank.sql
 # İndeksli / indekssiz EXPLAIN (ANALYZE, BUFFERS) karşılaştırması (db/perf/)
 psql -U postgres -d bil372 -f db/perf/appointment_index_perf.sql > db/perf/appointment_index_perf.out.txt
 psql -U postgres -d bil372 -f db/perf/lab_index_perf.sql > db/perf/lab_index_perf.out.txt
+
+# Veri yükleme ölçümleri: COPY/INSERT karşılaştırması, indeksler önce/sonra (~3 dakika)
+# Geçici bir veritabanı (bil372_bench) kullanır; sonuç db/perf/load_benchmark.out.txt
+PGUSER=postgres python3 db/perf/load_benchmark.py --repeat 5
+# Windows (PowerShell): $env:PGUSER="postgres"; python db/perf/load_benchmark.py --repeat 5
 ```
 
 Q5 ve bazı view'lar "şimdi"ye (`LOCALTIMESTAMP`) göre çalışır; sentetik verinin "bugün"ü
