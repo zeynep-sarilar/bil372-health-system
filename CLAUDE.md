@@ -122,7 +122,8 @@ Yeni bir şema değişikliği önce önerilir ve onay alınır (Bölüm 9).
 **Açık kalanlar:**
 - `DoctorSchedule.is_available` ile aktif randevu çift bilgi: transaction içinde birlikte güncellenir;
   raporda bilinçli denormalizasyon olarak açıklanacak.
-- Rol yetkileri satır düzeyinde ("doktor yalnızca kendi hastaları") → view'lar + RLS ile çözülecek.
+- ~~Rol yetkileri satır düzeyinde ("doktor yalnızca kendi hastaları") → view'lar + RLS ile çözülecek.~~
+  Çözüldü: `db/04_roles.sql` (GRANT/REVOKE + RLS), test `db/tests/roles_test.sql`.
 - Ara rapordaki "randevusuz (acil) ziyaret" ifadesi son raporda düzeltilecek.
 
 ## 7. Repo yapısı ve görev dağılımı
@@ -179,16 +180,17 @@ sözleşmedir, değişikliği grupça konuşulur.
 - [x] Bölüm 6'daki şema sorunlarına karar verildi
 - [x] Şema v3 yazıldı ve boş veritabanında test edildi (`db/setup.sql` + `db/tests/schema_test.sql`, PostgreSQL 19)
 - [x] İlişkisel şema diyagramı v3'e güncellendi (`docs/diagrams/`, IcdCode dahil)
-- [ ] Faz 0: iskelet uygulama + `common/` (PR 2), veri üretici çatısı (PR 3)
+- [x] Faz 0: iskelet uygulama + `common/` (PR 2), veri üretici çatısı (PR 3)
 - [x] Teknoloji yığını seçildi (Java + Spring Boot + JDBC + Thymeleaf)
 - [x] Yol haritası ve görev dağılımı (`docs/ROADMAP.md`)
 - [x] EER diyagramı (`docs/diagrams/eer.*`, rapor `docs/report/03_...`)
 - [x] Normalizasyon analizi (`docs/report/04_...`, IcdCode ayrıştırması)
-- [ ] View'lar
-- [ ] Roller (GRANT/REVOKE, RLS)
-- [ ] Sentetik veri üretimi + bulk load (≥250k satır)
-- [ ] 5 analitik sorgu
-- [ ] İndeks performans karşılaştırması (EXPLAIN ANALYZE)
-- [ ] Web uygulaması (3 rol, menüler, 4 transaction senaryosu)
+- [x] View'lar (Randevu 3, Muayene 2, Tahlil/Paylaşım 2; hepsi security_invoker)
+- [x] Roller (GRANT/REVOKE, RLS): `db/04_roles.sql`, test `db/tests/roles_test.sql`
+- [x] Sentetik veri üretimi + bulk load (tam ölçek: Appointment 360k, Visit 263k, Diagnosis 355k, LabResult 315k)
+- [x] 5 analitik sorgu (`db/queries/q1..q5`)
+- [x] İndeks performans çıktıları (`db/perf/`: randevu, Q3, tahlil)
+- [ ] İndeks performans bölümünün rapora birleştirilmesi (İpek)
+- [ ] Web uygulaması: Muayene/Reçete (TX3) ve Tahlil/Paylaşım (TX4) tamam; Randevu ekranları (TX1, TX2) bekliyor
 - [ ] Son rapor
 - [ ] Demo hazırlığı
