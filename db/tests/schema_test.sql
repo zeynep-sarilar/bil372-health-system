@@ -107,6 +107,52 @@ SELECT pg_temp.expect_fail('RESTRICT: muayenesi olan randevu silinemez',
 SELECT pg_temp.expect_fail('RESTRICT: doktorun Person satırı silinemez',
   $$DELETE FROM Person WHERE person_id = 9001$$);
 
+-- ---------- 3b. Muayene ve reçete kuralları ----------
+INSERT INTO DoctorSchedule (slot_id, doctor_id, slot_start, slot_end) VALUES
+  (9003, 9001, '2026-12-01 09:30', '2026-12-01 09:45');
+INSERT INTO Appointment (appointment_id, patient_id, slot_id, status) VALUES (9004, 9003, 9003, 'GELMEDI');
+SELECT pg_temp.expect_fail('trigger: GELMEDI randevuya muayene açılamaz',
+  $$INSERT INTO Visit (appointment_id, patient_id, doctor_id, institution_id, visit_date)
+    VALUES (9004, 9003, 9001, 9001, '2026-12-01 09:30')$$);
+
+INSERT INTO IcdCode (icd_code, name) VALUES ('T00.0', 'Test tanısı');
+INSERT INTO Diagnosis (visit_id, icd_code, note) VALUES (9001, 'T00.0', 'test notu');
+SELECT pg_temp.expect_fail('FK: katalogda olmayan ICD kodu ile tanı eklenemez',
+  $$INSERT INTO Diagnosis (visit_id, icd_code) VALUES (9001, 'YOK.9')$$);
+SELECT pg_temp.expect_fail('UNIQUE: aynı muayenede aynı tanı iki kez konamaz',
+  $$INSERT INTO Diagnosis (visit_id, icd_code) VALUES (9001, 'T00.0')$$);
+
+INSERT INTO Medicine (medicine_id, name) VALUES (9001, 'Test İlacı');
+SELECT pg_temp.expect_fail('trigger: reçete muayeneden önceki bir tarihte yazılamaz',
+  $$INSERT INTO Prescription (visit_id, issued_at, prescription_no)
+    VALUES (9001, '2026-11-30 10:00', 'T-0')$$);
+
+SELECT pg_temp.expect_fail('ertelenmiş trigger: kalemsiz (boş) reçete COMMIT edilemez',
+  $$INSERT INTO Prescription (prescription_id, visit_id, issued_at, prescription_no)
+    VALUES (9001, 9001, '2026-12-01 09:10', 'T-1');
+    SET CONSTRAINTS ALL IMMEDIATE$$);
+SET CONSTRAINTS ALL DEFERRED;
+
+-- Kalemiyle birlikte eklenen reçete geçmeli (HATA VERMEMELİ)
+INSERT INTO Prescription (prescription_id, visit_id, issued_at, prescription_no)
+VALUES (9002, 9001, '2026-12-01 09:10', 'T-2');
+INSERT INTO PrescriptionItem (prescription_id, medicine_id, dose, frequency, duration_days)
+VALUES (9002, 9001, '1 adet', 'Günde 1 kez', 7);
+SET CONSTRAINTS ALL IMMEDIATE;
+SET CONSTRAINTS ALL DEFERRED;
+\echo 'OK  ilacıyla birlikte eklenen reçete kabul edildi'
+
+SELECT pg_temp.expect_fail('ertelenmiş trigger: reçetenin son ilacı silinemez',
+  $$DELETE FROM PrescriptionItem WHERE prescription_id = 9002;
+    SET CONSTRAINTS ALL IMMEDIATE$$);
+SET CONSTRAINTS ALL DEFERRED;
+
+SELECT pg_temp.expect_fail('RESTRICT: reçetesi olan muayene silinemez',
+  $$DELETE FROM Visit WHERE visit_id = 9001$$);
+
+SELECT pg_temp.expect_fail('CHECK: ilaç kullanım süresi pozitif olmalı',
+  $$UPDATE PrescriptionItem SET duration_days = 0 WHERE prescription_id = 9002$$);
+
 -- ---------- 4. Tahlil ve paylaşım ----------
 SELECT pg_temp.expect_fail('CHECK: LabTest ref_min <= ref_max olmalı',
   $$INSERT INTO LabTest (name, ref_min, ref_max) VALUES ('Hatalı', 10, 5)$$);

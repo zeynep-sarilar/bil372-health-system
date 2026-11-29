@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Tahlil')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <style>
+        .flag { font-weight: 600; white-space: nowrap; }
+        .flag.DUSUK, .flag.YUKSEK { color: var(--danger); }
+        tr.out td { background: var(--danger-bg); }
+        tr.selected td { background: #e3f5ee; }
+        .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+        @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
+    </style>
+
+    <h1>Tahlil</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+
+    <div class="cols">
+        <div class="card">
+            <h3>Son muayenelerim</h3>
+            <p class="muted" style="margin-bottom:8px">Sonuç girmek için bir muayene seçin.</p>
+            <table>
+                <thead><tr><th>Tarih</th><th>Hasta</th><th>Sonuç</th><th></th></tr></thead>
+                <tbody>
+                <tr th:each="v : ${visits}" th:classappend="${selectedVisit != null && selectedVisit.visit_id == v.visit_id} ? 'selected'">
+                    <td th:text="${#dates.format(v.visit_date, 'dd.MM.yyyy HH:mm')}"></td>
+                    <td th:text="${v.first_name} + ' ' + ${v.last_name}"></td>
+                    <td th:text="${v.result_count}"></td>
+                    <td><a th:href="@{/doctor/labs(visit=${v.visit_id})}">Seç</a></td>
+                </tr>
+                <tr th:if="${visits.isEmpty()}"><td colspan="4" class="muted">Henüz muayene kaydınız yok.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <div th:if="${selectedVisit == null}">
+                <h3>Sonuç girişi</h3>
+                <p class="muted">Soldaki listeden bir muayene seçin.</p>
+            </div>
+            <div th:if="${selectedVisit != null}">
+                <h3 th:text="'Muayene #' + ${selectedVisit.visit_id} + ' — ' + ${selectedVisit.first_name} + ' ' + ${selectedVisit.last_name}">Muayene</h3>
+                <p class="muted" th:text="${#dates.format(selectedVisit.visit_date, 'dd.MM.yyyy HH:mm')}"></p>
+                <form class="stack" th:action="@{/doctor/labs}" method="post" style="margin:12px 0">
+                    <input type="hidden" name="visitId" th:value="${selectedVisit.visit_id}">
+                    <label>Tahlil
+                        <select name="testId" required>
+                            <option th:each="t : ${labTests}" th:value="${t.test_id}"
+                                    th:text="${t.name} + ' (' + ${t.unit} + ', ref: ' + ${t.ref_min} + '–' + ${t.ref_max} + ')'">Tahlil</option>
+                        </select>
+                    </label>
+                    <label>Sonuç değeri <input name="value" required inputmode="decimal" placeholder="ör. 13,5"></label>
+                    <button type="submit">Sonucu kaydet</button>
+                </form>
+                <table>
+                    <thead><tr><th>Tahlil</th><th>Sonuç</th><th>Referans</th><th>Durum</th></tr></thead>
+                    <tbody>
+                    <tr th:each="r : ${visitResults}" th:classappend="${r.result_flag != 'NORMAL'} ? 'out'">
+                        <td th:text="${r.test_name}"></td>
+                        <td><b th:text="${r.result_value}"></b> <span class="muted" th:text="${r.unit}"></span></td>
+                        <td><span th:text="${r.ref_min}"></span> – <span th:text="${r.ref_max}"></span></td>
+                        <td><span class="flag" th:classappend="${r.result_flag}"
+                                  th:text="${r.result_flag == 'DUSUK'} ? '↓ Düşük' : (${r.result_flag == 'YUKSEK'} ? '↑ Yüksek' : 'Normal')"></span></td>
+                    </tr>
+                    <tr th:if="${visitResults.isEmpty()}"><td colspan="4" class="muted">Bu muayeneye henüz sonuç girilmedi.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <h3>Muayenelerime girilen son sonuçlar</h3>
+    <table>
+        <thead><tr><th>Tarih</th><th>Muayene</th><th>Hasta</th><th>Tahlil</th><th>Sonuç</th><th>Referans</th><th>Durum</th></tr></thead>
+        <tbody>
+        <tr th:each="r : ${recent}" th:classappend="${r.result_flag != 'NORMAL'} ? 'out'">
+            <td th:text="${#dates.format(r.result_date, 'dd.MM.yyyy HH:mm')}"></td>
+            <td><a th:href="@{/doctor/labs(visit=${r.visit_id})}" th:text="'#' + ${r.visit_id}"></a></td>
+            <td th:text="${r.patient_first_name} + ' ' + ${r.patient_last_name}"></td>
+            <td th:text="${r.test_name}"></td>
+            <td><b th:text="${r.result_value}"></b> <span class="muted" th:text="${r.unit}"></span></td>
+            <td><span th:text="${r.ref_min}"></span> – <span th:text="${r.ref_max}"></span></td>
+            <td><span class="flag" th:classappend="${r.result_flag}"
+                      th:text="${r.result_flag == 'DUSUK'} ? '↓ Düşük' : (${r.result_flag == 'YUKSEK'} ? '↑ Yüksek' : 'Normal')"></span></td>
+        </tr>
+        <tr th:if="${recent.isEmpty()}"><td colspan="7" class="muted">Henüz sonuç yok.</td></tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

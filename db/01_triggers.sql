@@ -171,3 +171,87 @@ $$;
 CREATE TRIGGER trg_visit_consistency
     BEFORE INSERT OR UPDATE OF appointment_id, patient_id, doctor_id, institution_id ON Visit
     FOR EACH ROW EXECUTE FUNCTION check_visit_consistency();
+
+
+-- =========================================================
+-- 3. Muayene ve reçete kuralları (Delfin)
+--    a) İptal edilmiş ya da hastanın gelmediği randevuya muayene açılamaz.
+--    b) Reçete, muayeneden önceki bir tarihte düzenlenemez.
+--    c) Boş reçete olmaz: her reçetede en az bir ilaç bulunur.
+--       Reçete ve kalemleri aynı transaction'da eklendiği için (TX3) denetim
+--       ERTELENMİŞTİR (DEFERRABLE INITIALLY DEFERRED): COMMIT anında çalışır.
+--       Kalemsiz bir reçete COMMIT edilmeye çalışılırsa transaction ROLLBACK olur.
+-- =========================================================
+
+CREATE FUNCTION check_visit_appointment_status() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+    appt_status VARCHAR(12);
+BEGIN
+    SELECT status INTO appt_status FROM Appointment WHERE appointment_id = NEW.appointment_id;
+    IF appt_status IN ('IPTAL', 'GELMEDI') THEN
+        RAISE EXCEPTION 'Durumu % olan randevu (%) için muayene kaydı açılamaz',
+                        appt_status, NEW.appointment_id
+              USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_visit_appointment_status
+    BEFORE INSERT OR UPDATE OF appointment_id ON Visit
+    FOR EACH ROW EXECUTE FUNCTION check_visit_appointment_status();
+
+
+CREATE FUNCTION check_prescription_date() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_date TIMESTAMP;
+BEGIN
+    SELECT visit_date INTO v_date FROM Visit WHERE visit_id = NEW.visit_id;
+    IF NEW.issued_at < v_date THEN
+        RAISE EXCEPTION 'Reçete tarihi (%) muayene tarihinden (%) önce olamaz',
+                        NEW.issued_at, v_date
+              USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_prescription_date
+    BEFORE INSERT OR UPDATE OF issued_at, visit_id ON Prescription
+    FOR EACH ROW EXECUTE FUNCTION check_prescription_date();
+
+
+-- Reçete hâlâ varsa ve hiç kalemi yoksa hata verir.
+CREATE FUNCTION check_prescription_not_empty(pid INT) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM Prescription WHERE prescription_id = pid)
+       AND NOT EXISTS (SELECT 1 FROM PrescriptionItem WHERE prescription_id = pid) THEN
+        RAISE EXCEPTION 'Reçete (%) en az bir ilaç içermeli', pid
+              USING ERRCODE = 'check_violation';
+    END IF;
+END;
+$$;
+
+CREATE FUNCTION trg_prescription_not_empty() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_TABLE_NAME = 'prescription' THEN
+        PERFORM check_prescription_not_empty(NEW.prescription_id);
+    ELSE
+        PERFORM check_prescription_not_empty(OLD.prescription_id);
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER trg_prescription_not_empty
+    AFTER INSERT ON Prescription
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION trg_prescription_not_empty();
+CREATE CONSTRAINT TRIGGER trg_prescription_item_not_empty
+    AFTER DELETE OR UPDATE OF prescription_id ON PrescriptionItem
+    DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION trg_prescription_not_empty();

@@ -48,8 +48,9 @@ Süre kısa: öncelik her zaman **teslim şartlarını eksiksiz karşılamak**, 
 | `docs/BIL372_Ara_Rapor1.pdf` | Ara rapor: domain, şema, silme kuralları, transaction senaryoları, indeksler, roller, menüler, analitik sorgular |
 | `docs/Proje_Tanimi.pdf` | Ders proje rehberi — **şartların asıl kaynağı** |
 | `docs/ROADMAP.md` | **Yol haritası:** alınan kararlar, klasör yapısı, görev dağılımı, takvim |
-| `db/00_schema.sql` | PostgreSQL şeması v3: 17 tablo + kısıtlar. Trigger'lar `db/01_triggers.sql`, 6 indeks `db/02_indexes.sql`; hepsi `db/setup.sql` ile kurulur, `db/tests/schema_test.sql` ile test edilir |
-| `docs/relational_schema_v2.drawio` | İlişkisel şema diyagramı (draw.io) — **hâlâ v2, v3'e güncellenmeli** |
+| `db/00_schema.sql` | PostgreSQL şeması v3: 18 tablo (IcdCode dahil) + kısıtlar. Trigger'lar `db/01_triggers.sql`, 6 indeks `db/02_indexes.sql`; hepsi `db/setup.sql` ile kurulur, `db/tests/schema_test.sql` ile test edilir |
+| `docs/diagrams/relational_schema_v3.*` | İlişkisel şema diyagramı v3 (`.png/.svg/.drawio`); `relational_build.py` ile veritabanı kataloğundan üretilir. Eski v2: `docs/relational_schema_v2.drawio` |
+| `docs/diagrams/eer.*` | EER diyagramı (`eer_build.py` ile üretilir) |
 
 Şema, rapor ve diyagram **birbiriyle tutarlı kalmalı.** Birinde değişiklik yapılırsa diğer ikisi de
 güncellenir (ya da güncellenmesi gerektiği açıkça not edilir).
@@ -91,7 +92,8 @@ Tablo adları İngilizce PascalCase, sütunlar snake_case. Durum/rol değerleri 
   (disjoint + total özelleştirme). `Institution`, `Department`, `InstitutionDepartment` (M:N).
   `Doctor (institution_id, department_id)` → `InstitutionDepartment` bileşik FK.
 - **Randevu:** `DoctorSchedule` (slot), `Appointment` (`status IN ('ALINDI','IPTAL','GELMEDI','TAMAMLANDI')`)
-- **Muayene/reçete:** `Visit` (`appointment_id` NULL olabilir → randevusuz/acil), `Diagnosis`,
+- **Muayene/reçete:** `Visit` (`appointment_id` NOT NULL, randevusuz ziyaret yok), `Diagnosis`
+  (`icd_code` → `IcdCode` katalog tablosu, UNIQUE (visit_id, icd_code)),
   `Prescription`, `PrescriptionItem` (PK: prescription_id + medicine_id), `Medicine`
 - **Tahlil:** `LabTest` (referans aralığı), `LabResult`
 - **Paylaşım:** `DataShare` (`expires_at > granted_at`)
@@ -114,11 +116,14 @@ Yeni bir şema değişikliği önce önerilir ve onay alınır (Bölüm 9).
 5. Silme kuralları: `Doctor.person_id` ve `Visit.appointment_id` → RESTRICT; `Prescription.visit_id`
    RESTRICT kalır (reçete yasal belge), Diagnosis/LabResult CASCADE kalır.
 6. Uygulama: Java 17+ / Spring Boot 3 / düz JDBC / Thymeleaf (PDF'teki ODBC/JDBC şartı).
+7. Tanı adları `IcdCode (icd_code PK, name)` tablosuna taşındı: `Diagnosis.icd_description`
+   `icd_code`'a bağlıydı (geçişli bağımlılık, 3NF ihlali). Diagnosis artık kod + serbest `note` tutar (PR #11).
 
 **Açık kalanlar:**
 - `DoctorSchedule.is_available` ile aktif randevu çift bilgi: transaction içinde birlikte güncellenir;
   raporda bilinçli denormalizasyon olarak açıklanacak.
-- Rol yetkileri satır düzeyinde ("doktor yalnızca kendi hastaları") → view'lar + RLS ile çözülecek.
+- ~~Rol yetkileri satır düzeyinde ("doktor yalnızca kendi hastaları") → view'lar + RLS ile çözülecek.~~
+  Çözüldü: `db/04_roles.sql` (GRANT/REVOKE + RLS), test `db/tests/roles_test.sql`.
 - Ara rapordaki "randevusuz (acil) ziyaret" ifadesi son raporda düzeltilecek.
 
 ## 7. Repo yapısı ve görev dağılımı
@@ -174,17 +179,18 @@ sözleşmedir, değişikliği grupça konuşulur.
 - [x] `.gitignore`, `.gitattributes`, `.env.example`, `README.md` eklendi
 - [x] Bölüm 6'daki şema sorunlarına karar verildi
 - [x] Şema v3 yazıldı ve boş veritabanında test edildi (`db/setup.sql` + `db/tests/schema_test.sql`, PostgreSQL 19)
-- [ ] İlişkisel şema diyagramı v3'e güncellendi
-- [ ] Faz 0: iskelet uygulama + `common/` (PR 2), veri üretici çatısı (PR 3)
+- [x] İlişkisel şema diyagramı v3'e güncellendi (`docs/diagrams/`, IcdCode dahil)
+- [x] Faz 0: iskelet uygulama + `common/` (PR 2), veri üretici çatısı (PR 3)
 - [x] Teknoloji yığını seçildi (Java + Spring Boot + JDBC + Thymeleaf)
 - [x] Yol haritası ve görev dağılımı (`docs/ROADMAP.md`)
-- [ ] EER diyagramı
-- [ ] Normalizasyon analizi
-- [ ] View'lar
-- [ ] Roller (GRANT/REVOKE, RLS)
-- [ ] Sentetik veri üretimi + bulk load (≥250k satır)
-- [ ] 5 analitik sorgu
-- [ ] İndeks performans karşılaştırması (EXPLAIN ANALYZE)
-- [ ] Web uygulaması (3 rol, menüler, 4 transaction senaryosu)
+- [x] EER diyagramı (`docs/diagrams/eer.*`, rapor `docs/report/03_...`)
+- [x] Normalizasyon analizi (`docs/report/04_...`, IcdCode ayrıştırması)
+- [x] View'lar (Randevu 3, Muayene 2, Tahlil/Paylaşım 2; hepsi security_invoker)
+- [x] Roller (GRANT/REVOKE, RLS): `db/04_roles.sql`, test `db/tests/roles_test.sql`
+- [x] Sentetik veri üretimi + bulk load (tam ölçek: Appointment 360k, Visit 263k, Diagnosis 355k, LabResult 315k)
+- [x] 5 analitik sorgu (`db/queries/q1..q5`)
+- [x] İndeks performans çıktıları (`db/perf/`: randevu, Q3, tahlil)
+- [ ] İndeks performans bölümünün rapora birleştirilmesi (İpek)
+- [ ] Web uygulaması: Muayene/Reçete (TX3) ve Tahlil/Paylaşım (TX4) tamam; Randevu ekranları (TX1, TX2) bekliyor
 - [ ] Son rapor
 - [ ] Demo hazırlığı

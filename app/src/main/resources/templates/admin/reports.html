@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Raporlar')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <style>
+        .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+        .tabs a { padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px; text-decoration: none; background: var(--card); font-size: .9rem; }
+        .tabs a.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+        pre { background: #1f2933; color: #e4e7eb; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: .82rem; }
+        .scroll { overflow-x: auto; }
+    </style>
+
+    <h1>Raporlar</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+
+    <div class="tabs">
+        <a th:each="q : ${queries}" th:href="@{/admin/reports(q=${q.file})}"
+           th:classappend="${selected != null && selected.file == q.file} ? 'active'"
+           th:text="${#strings.substringBefore(q.title, ' —')}">Q1</a>
+    </div>
+
+    <div th:if="${selected != null}">
+        <div class="card" style="margin-bottom:16px">
+            <h3 th:text="${selected.title}">Başlık</h3>
+            <p th:text="${selected.description}"></p>
+            <p class="muted" style="margin-top:8px" th:if="${rows != null}"
+               th:text="${rows.size()} + ' satır · ' + ${elapsedMs} + ' ms · kaynak: db/queries/' + ${selected.file}
+                        + (${truncated} ? ' · ilk ' + ${maxRows} + ' satır gösteriliyor' : '')"></p>
+            <details style="margin-top:8px">
+                <summary>SQL'i göster</summary>
+                <pre th:text="${selected.sql}"></pre>
+            </details>
+        </div>
+
+        <div class="scroll" th:if="${rows != null}">
+            <table>
+                <thead><tr><th th:each="c : ${columns}" th:text="${c}"></th></tr></thead>
+                <tbody>
+                <tr th:each="r : ${rows}">
+                    <td th:each="c : ${columns}" th:text="${r[c]}"></td>
+                </tr>
+                <tr th:if="${rows.isEmpty()}"><td th:colspan="${columns.size()}" class="muted">Sorgu sonuç döndürmedi.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

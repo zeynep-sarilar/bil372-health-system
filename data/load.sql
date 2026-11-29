@@ -31,6 +31,7 @@ BEGIN;
 \copy DoctorSchedule        FROM 'data/out/doctorschedule.csv'        WITH (FORMAT csv, HEADER true)
 \copy Appointment           FROM 'data/out/appointment.csv'           WITH (FORMAT csv, HEADER true)
 \copy Visit                 FROM 'data/out/visit.csv'                 WITH (FORMAT csv, HEADER true)
+\copy IcdCode               FROM 'data/out/icdcode.csv'               WITH (FORMAT csv, HEADER true)
 \copy Diagnosis             FROM 'data/out/diagnosis.csv'             WITH (FORMAT csv, HEADER true)
 \copy Medicine              FROM 'data/out/medicine.csv'              WITH (FORMAT csv, HEADER true)
 \copy Prescription          FROM 'data/out/prescription.csv'          WITH (FORMAT csv, HEADER true)

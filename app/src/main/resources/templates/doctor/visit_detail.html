@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Muayene')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <h1 th:text="'Muayene #' + ${visit.visit_id}">Muayene</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+
+    <div class="card">
+        <table>
+            <tr><th>Hasta</th><td th:text="${visit.patient_name}"></td></tr>
+            <tr><th>Tarih</th><td th:text="${#dates.format(visit.visit_date, 'dd.MM.yyyy HH:mm')}"></td></tr>
+            <tr><th>Kurum</th><td th:text="${visit.institution_name}"></td></tr>
+            <tr><th>Şikâyet</th><td th:text="${visit.complaint}"></td></tr>
+            <tr><th>Not</th><td th:text="${visit.notes}"></td></tr>
+        </table>
+    </div>
+
+    <div class="section">
+        <h3>Tanılar</h3>
+        <table>
+            <tr><th>ICD kodu</th><th>Tanı</th><th>Not</th></tr>
+            <tr th:each="d : ${diagnoses}"><td th:text="${d.icd_code}"></td><td th:text="${d.name}"></td>
+                <td th:text="${d.note}"></td></tr>
+        </table>
+        <form class="toolbar" style="margin-top:8px" th:action="@{/doctor/visits/{id}/diagnoses(id=${visit.visit_id})}" method="post">
+            <label>ICD kodu <input name="icdCode" list="icd-codes" maxlength="10" required></label>
+            <label>Not <input name="icdNote"></label>
+            <button type="submit">Tanı ekle</button>
+        </form>
+        <datalist th:replace="~{doctor/_dx_datalist :: datalist}"></datalist>
+    </div>
+
+    <div class="section">
+        <div class="toolbar">
+            <h3 style="margin:0">Reçeteler</h3>
+            <a class="btn" th:href="@{/doctor/prescriptions/new(visitId=${visit.visit_id})}">Reçete yaz</a>
+        </div>
+        <p th:if="${#lists.isEmpty(prescriptions)}" class="muted">Bu muayenede reçete yazılmadı.</p>
+        <div class="card rx" th:each="p : ${prescriptions}">
+            <b th:text="${p.prescription_no}"></b>
+            <span class="muted" th:text="${#dates.format(p.issued_at, 'dd.MM.yyyy HH:mm')}"></span>
+            <table>
+                <tr><th>İlaç</th><th>Doz</th><th>Sıklık</th><th>Süre</th></tr>
+                <tr th:each="it : ${p.items}">
+                    <td th:text="${it.medicine_name}"></td>
+                    <td th:text="${it.dose}"></td>
+                    <td th:text="${it.frequency}"></td>
+                    <td th:text="${it.duration_days != null} ? ${it.duration_days} + ' gün' : ''"></td>
+                </tr>
+            </table>
+        </div>
+    </div>
+    <p class="section"><a th:href="@{/doctor/visits}">&larr; Muayene Kaydı</a></p>
+</main>
+</body>
+</html>

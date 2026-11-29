@@ -74,6 +74,8 @@ INSERT INTO Visit (visit_id, appointment_id, patient_id, doctor_id, institution_
   (990001, 990001, 990003, 990001, 990001, '2026-11-02 09:05'),
   (990002, 990002, 990004, 990001, 990001, '2026-11-02 09:20'),
   (990003, 990003, 990003, 990002, 990001, '2026-11-03 09:05');
+INSERT INTO IcdCode (icd_code, name) VALUES ('E11', 'Tip 2 diabetes mellitus')
+    ON CONFLICT DO NOTHING;
 INSERT INTO Diagnosis (diagnosis_id, visit_id, icd_code) VALUES (990001, 990003, 'E11');
 INSERT INTO LabTest (test_id, name, unit, ref_min, ref_max) VALUES (990001, 'Rol Testi Glukoz', 'mg/dL', 70, 100);
 INSERT INTO LabResult (result_id, visit_id, test_id, result_value, result_date) VALUES

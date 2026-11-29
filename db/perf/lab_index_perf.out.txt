@@ -1,0 +1,377 @@
+Pager usage is off.
+demo_patient = 406 , hb_test = 1 , since = '2026-10-28 22:51:00'
+ labresult_satir 
+-----------------
+          314879
+(1 row)
+
+CREATE VIEW
+CREATE VIEW
+
+========== P3 Tahlil Sonuçlarım — İNDEKSLİ ==========
+ isinma 
+--------
+     15
+(1 row)
+
+                                                                       QUERY PLAN                                                                       
+--------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=79.77..79.79 rows=7 width=43) (actual time=0.209..0.212 rows=15.00 loops=1)
+   Sort Key: r.result_date DESC
+   Sort Method: quicksort  Memory: 26kB
+   Buffers: shared hit=116
+   ->  Nested Loop  (cost=5.03..79.67 rows=7 width=43) (actual time=0.068..0.194 rows=15.00 loops=1)
+         Buffers: shared hit=116
+         ->  Nested Loop  (cost=4.89..78.59 rows=7 width=21) (actual time=0.057..0.159 rows=15.00 loops=1)
+               Buffers: shared hit=100
+               ->  Bitmap Heap Scan on visit v  (cost=4.47..27.72 rows=6 width=4) (actual time=0.038..0.062 rows=22.00 loops=1)
+                     Recheck Cond: (patient_id = 406)
+                     Heap Blocks: exact=22
+                     Buffers: shared hit=25
+                     ->  Bitmap Index Scan on idx_visit_patient_date  (cost=0.00..4.47 rows=6 width=0) (actual time=0.022..0.022 rows=22.00 loops=1)
+                           Index Cond: (patient_id = 406)
+                           Index Searches: 1
+                           Buffers: shared hit=3
+               ->  Index Scan using idx_labresult_visit on labresult r  (cost=0.42..8.46 rows=2 width=25) (actual time=0.004..0.004 rows=0.68 loops=22)
+                     Index Cond: (visit_id = v.visit_id)
+                     Index Searches: 22
+                     Buffers: shared hit=75
+         ->  Index Scan using labtest_pkey on labtest t  (cost=0.14..0.16 rows=1 width=30) (actual time=0.002..0.002 rows=1.00 loops=15)
+               Index Cond: (test_id = r.test_id)
+               Index Searches: 15
+               Buffers: shared hit=16
+ Planning:
+   Buffers: shared hit=35
+ Planning Time: 0.501 ms
+ Execution Time: 0.258 ms
+(28 rows)
+
+
+========== P3 Tahlil Sonuçlarım — İNDEKSSİZ (DROP INDEX + ROLLBACK) ==========
+BEGIN
+DROP INDEX
+ isinma 
+--------
+     15
+(1 row)
+
+                                                                           QUERY PLAN                                                                            
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=5735.67..5735.69 rows=7 width=43) (actual time=57.104..60.334 rows=15.00 loops=1)
+   Sort Key: r.result_date DESC
+   Sort Method: quicksort  Memory: 26kB
+   Buffers: shared hit=2437
+   ->  Gather  (cost=1027.93..5735.57 rows=7 width=43) (actual time=2.215..60.272 rows=15.00 loops=1)
+         Workers Planned: 1
+         Workers Launched: 1
+         Buffers: shared hit=2437
+         ->  Nested Loop  (cost=27.93..4734.87 rows=4 width=43) (actual time=5.433..50.539 rows=7.50 loops=2)
+               Buffers: shared hit=2437
+               ->  Hash Join  (cost=27.80..4734.25 rows=4 width=21) (actual time=5.386..50.433 rows=7.50 loops=2)
+                     Hash Cond: (r.visit_id = v.visit_id)
+                     Buffers: shared hit=2419
+                     ->  Parallel Seq Scan on labresult r  (cost=0.00..4220.23 rows=185223 width=25) (actual time=0.028..23.060 rows=157439.50 loops=2)
+                           Buffers: shared hit=2368
+                     ->  Hash  (cost=27.72..27.72 rows=6 width=4) (actual time=0.465..0.467 rows=22.00 loops=2)
+                           Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                           Buffers: shared hit=51
+                           ->  Bitmap Heap Scan on visit v  (cost=4.47..27.72 rows=6 width=4) (actual time=0.184..0.428 rows=22.00 loops=2)
+                                 Recheck Cond: (patient_id = 406)
+                                 Heap Blocks: exact=22
+                                 Buffers: shared hit=51
+                                 Worker 0:  Heap Blocks: exact=22
+                                 ->  Bitmap Index Scan on idx_visit_patient_date  (cost=0.00..4.47 rows=6 width=0) (actual time=0.098..0.098 rows=22.00 loops=2)
+                                       Index Cond: (patient_id = 406)
+                                       Index Searches: 2
+                                       Buffers: shared hit=7
+               ->  Index Scan using labtest_pkey on labtest t  (cost=0.14..0.16 rows=1 width=30) (actual time=0.009..0.009 rows=1.00 loops=15)
+                     Index Cond: (test_id = r.test_id)
+                     Index Searches: 15
+                     Buffers: shared hit=18
+ Planning:
+   Buffers: shared hit=14
+ Planning Time: 0.762 ms
+ Execution Time: 60.424 ms
+(35 rows)
+
+ROLLBACK
+
+========== P4 Son 30 gün referans dışı (tek tahlil) — İNDEKSLİ ==========
+ isinma 
+--------
+    318
+(1 row)
+
+                                                                            QUERY PLAN                                                                             
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Merge  (cost=7505.65..7683.10 rows=1557 width=21) (actual time=11.013..14.487 rows=318.00 loops=1)
+   Workers Planned: 1
+   Workers Launched: 1
+   Buffers: shared hit=1413
+   ->  Sort  (cost=6505.64..6507.93 rows=916 width=21) (actual time=3.093..3.149 rows=159.00 loops=2)
+         Sort Key: r.result_date DESC
+         Sort Method: quicksort  Memory: 39kB
+         Buffers: shared hit=1413
+         Worker 0:  Sort Method: quicksort  Memory: 25kB
+         ->  Nested Loop  (cost=105.59..6460.58 rows=916 width=21) (actual time=0.386..2.973 rows=159.00 loops=2)
+               Buffers: shared hit=1406
+               ->  Nested Loop  (cost=105.16..2648.35 rows=916 width=21) (actual time=0.358..1.891 rows=159.00 loops=2)
+                     Join Filter: ((r.result_value < t.ref_min) OR (r.result_value > t.ref_max))
+                     Rows Removed by Join Filter: 1271
+                     Buffers: shared hit=259
+                     ->  Parallel Bitmap Heap Scan on labresult r  (cost=105.16..2618.17 rows=1649 width=25) (actual time=0.337..0.796 rows=1430.00 loops=2)
+                           Recheck Cond: ((test_id = 1) AND (result_date >= '2026-10-28 22:51:00'::timestamp without time zone))
+                           Heap Blocks: exact=216
+                           Buffers: shared hit=258
+                           ->  Bitmap Index Scan on idx_labresult_test_date  (cost=0.00..104.46 rows=2804 width=0) (actual time=0.336..0.336 rows=2860.00 loops=1)
+                                 Index Cond: ((test_id = 1) AND (result_date >= '2026-10-28 22:51:00'::timestamp without time zone))
+                                 Index Searches: 1
+                                 Buffers: shared hit=22
+                     ->  Materialize  (cost=0.00..1.32 rows=1 width=14) (actual time=0.000..0.000 rows=1.00 loops=2860)
+                           Storage: Memory  Maximum Storage: 17kB
+                           Buffers: shared hit=1
+                           ->  Seq Scan on labtest t  (cost=0.00..1.31 rows=1 width=14) (actual time=0.013..0.015 rows=1.00 loops=1)
+                                 Filter: (test_id = 1)
+                                 Rows Removed by Filter: 24
+                                 Buffers: shared hit=1
+               ->  Index Scan using visit_pkey on visit v  (cost=0.42..4.16 rows=1 width=8) (actual time=0.006..0.006 rows=1.00 loops=318)
+                     Index Cond: (visit_id = r.visit_id)
+                     Index Searches: 318
+                     Buffers: shared hit=1147
+ Planning:
+   Buffers: shared hit=19
+ Planning Time: 0.515 ms
+ Execution Time: 14.601 ms
+(38 rows)
+
+
+========== P4 Son 30 gün referans dışı (tek tahlil) — İNDEKSSİZ (DROP INDEX + ROLLBACK) ==========
+BEGIN
+DROP INDEX
+ isinma 
+--------
+    318
+(1 row)
+
+                                                                     QUERY PLAN                                                                      
+-----------------------------------------------------------------------------------------------------------------------------------------------------
+ Gather Merge  (cost=10033.82..10211.28 rows=1557 width=21) (actual time=25.478..30.073 rows=318.00 loops=1)
+   Workers Planned: 1
+   Workers Launched: 1
+   Buffers: shared hit=3543
+   ->  Sort  (cost=9033.81..9036.10 rows=916 width=21) (actual time=19.886..19.916 rows=159.00 loops=2)
+         Sort Key: r.result_date DESC
+         Sort Method: quicksort  Memory: 33kB
+         Buffers: shared hit=3543
+         Worker 0:  Sort Method: quicksort  Memory: 30kB
+         ->  Nested Loop  (cost=0.42..8988.75 rows=916 width=21) (actual time=13.478..19.684 rows=159.00 loops=2)
+               Buffers: shared hit=3536
+               ->  Nested Loop  (cost=0.00..5176.52 rows=916 width=21) (actual time=13.425..18.132 rows=159.00 loops=2)
+                     Join Filter: ((r.result_value < t.ref_min) OR (r.result_value > t.ref_max))
+                     Rows Removed by Join Filter: 1271
+                     Buffers: shared hit=2370
+                     ->  Parallel Seq Scan on labresult r  (cost=0.00..5146.34 rows=1649 width=25) (actual time=13.292..16.282 rows=1430.00 loops=2)
+                           Filter: ((result_date >= '2026-10-28 22:51:00'::timestamp without time zone) AND (test_id = 1))
+                           Rows Removed by Filter: 156010
+                           Buffers: shared hit=2368
+                     ->  Materialize  (cost=0.00..1.32 rows=1 width=14) (actual time=0.000..0.000 rows=1.00 loops=2860)
+                           Storage: Memory  Maximum Storage: 17kB
+                           Buffers: shared hit=2
+                           ->  Seq Scan on labtest t  (cost=0.00..1.31 rows=1 width=14) (actual time=0.081..0.085 rows=1.00 loops=2)
+                                 Filter: (test_id = 1)
+                                 Rows Removed by Filter: 24
+                                 Buffers: shared hit=2
+               ->  Index Scan using visit_pkey on visit v  (cost=0.42..4.16 rows=1 width=8) (actual time=0.009..0.009 rows=1.00 loops=318)
+                     Index Cond: (visit_id = r.visit_id)
+                     Index Searches: 318
+                     Buffers: shared hit=1166
+ Planning:
+   Buffers: shared hit=19
+ Planning Time: 0.412 ms
+ Execution Time: 30.168 ms
+(34 rows)
+
+ROLLBACK
+CREATE VIEW
+CREATE VIEW
+
+========== Q4 sorgu maliyeti (referans dışı sonucu olan hastalar) ==========
+ isinma 
+--------
+    100
+(1 row)
+
+                                                                                            QUERY PLAN                                                                                            
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=25567.67..35444.29 rows=100 width=101) (actual time=573.913..635.490 rows=100.00 loops=1)
+   Buffers: shared hit=57257
+   ->  Nested Loop  (cost=25475.31..26205.37 rows=100 width=76) (actual time=568.154..571.317 rows=100.00 loops=1)
+         Buffers: shared hit=5850
+         ->  Nested Loop  (cost=25475.02..26162.73 rows=100 width=67) (actual time=568.120..570.276 rows=100.00 loops=1)
+               Buffers: shared hit=5550
+               ->  Limit  (cost=25474.73..25474.98 rows=100 width=60) (actual time=568.082..569.755 rows=100.00 loops=1)
+                     Buffers: shared hit=5250
+                     ->  Sort  (cost=25474.73..25508.35 rows=13449 width=60) (actual time=568.080..569.734 rows=100.00 loops=1)
+                           Sort Key: pp.out_count DESC, (round(((100.0 * (pp.out_count)::numeric) / (pp.total_count)::numeric), 1)) DESC, pp.patient_id
+                           Sort Method: top-N heapsort  Memory: 36kB
+                           Buffers: shared hit=5250
+                           ->  Subquery Scan on pp  (cost=24288.26..24960.72 rows=13449 width=60) (actual time=555.376..568.455 rows=2101.00 loops=1)
+                                 Buffers: shared hit=5250
+                                 ->  Finalize HashAggregate  (cost=24288.26..24792.61 rows=13449 width=28) (actual time=555.367..566.677 rows=2101.00 loops=1)
+                                       Group Key: v.patient_id
+                                       Filter: (count(*) FILTER (WHERE ((r.result_value < t.ref_min) OR (r.result_value > t.ref_max))) >= 3)
+                                       Batches: 1  Memory Usage: 5913kB
+                                       Rows Removed by Filter: 51872
+                                       Buffers: shared hit=5250
+                                       ->  Gather  (cost=16339.66..23602.34 rows=68592 width=28) (actual time=481.985..510.645 rows=85074.00 loops=1)
+                                             Workers Planned: 1
+                                             Workers Launched: 1
+                                             Buffers: shared hit=5250
+                                             ->  Partial HashAggregate  (cost=15339.66..15743.14 rows=40348 width=28) (actual time=473.827..487.961 rows=42537.00 loops=2)
+                                                   Group Key: v.patient_id
+                                                   Batches: 1  Memory Usage: 4121kB
+                                                   Buffers: shared hit=5250
+                                                   Worker 0:  Batches: 1  Memory Usage: 4121kB
+                                                   ->  Parallel Hash Join  (cost=6360.11..11635.20 rows=185223 width=27) (actual time=120.727..314.147 rows=157439.50 loops=2)
+                                                         Hash Cond: (r.visit_id = v.visit_id)
+                                                         Buffers: shared hit=5250
+                                                         ->  Hash Join  (cost=1.56..4790.43 rows=185223 width=27) (actual time=0.196..99.283 rows=157439.50 loops=2)
+                                                               Hash Cond: (r.test_id = t.test_id)
+                                                               Buffers: shared hit=2370
+                                                               ->  Parallel Seq Scan on labresult r  (cost=0.00..4220.23 rows=185223 width=21) (actual time=0.011..26.903 rows=157439.50 loops=2)
+                                                                     Buffers: shared hit=2368
+                                                               ->  Hash  (cost=1.25..1.25 rows=25 width=14) (actual time=0.142..0.143 rows=25.00 loops=2)
+                                                                     Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                                                                     Buffers: shared hit=2
+                                                                     ->  Seq Scan on labtest t  (cost=0.00..1.25 rows=25 width=14) (actual time=0.111..0.117 rows=25.00 loops=2)
+                                                                           Buffers: shared hit=2
+                                                         ->  Parallel Hash  (cost=4426.02..4426.02 rows=154602 width=8) (actual time=118.135..118.136 rows=131412.00 loops=2)
+                                                               Buckets: 524288  Batches: 1  Memory Usage: 14400kB
+                                                               Buffers: shared hit=2880
+                                                               ->  Parallel Seq Scan on visit v  (cost=0.00..4426.02 rows=154602 width=8) (actual time=0.022..42.601 rows=131412.00 loops=2)
+                                                                     Buffers: shared hit=2880
+               ->  Index Scan using patient_pkey on patient pt  (cost=0.29..6.87 rows=1 width=7) (actual time=0.004..0.004 rows=1.00 loops=100)
+                     Index Cond: (person_id = pp.patient_id)
+                     Index Searches: 100
+                     Buffers: shared hit=300
+         ->  Index Scan using person_pkey on person p  (cost=0.29..0.43 rows=1 width=17) (actual time=0.010..0.010 rows=1.00 loops=100)
+               Index Cond: (person_id = pt.person_id)
+               Index Searches: 100
+               Buffers: shared hit=300
+   ->  Limit  (cost=92.36..92.36 rows=1 width=18) (actual time=0.639..0.640 rows=1.00 loops=100)
+         Buffers: shared hit=51407
+         ->  Sort  (cost=92.36..92.37 rows=4 width=18) (actual time=0.638..0.638 rows=1.00 loops=100)
+               Sort Key: (count(*)) DESC, t2.name
+               Sort Method: top-N heapsort  Memory: 25kB
+               Buffers: shared hit=51407
+               ->  GroupAggregate  (cost=92.27..92.34 rows=4 width=18) (actual time=0.627..0.633 rows=8.38 loops=100)
+                     Group Key: t2.name
+                     Buffers: shared hit=51407
+                     ->  Sort  (cost=92.27..92.28 rows=4 width=10) (actual time=0.624..0.626 rows=13.17 loops=100)
+                           Sort Key: t2.name
+                           Sort Method: quicksort  Memory: 25kB
+                           Buffers: shared hit=51407
+                           ->  Nested Loop  (cost=5.04..92.23 rows=4 width=10) (actual time=0.066..0.609 rows=13.17 loops=100)
+                                 Buffers: shared hit=51407
+                                 ->  Nested Loop  (cost=4.90..90.87 rows=8 width=9) (actual time=0.036..0.448 rows=106.68 loops=100)
+                                       Buffers: shared hit=40738
+                                       ->  Bitmap Heap Scan on visit v2  (cost=4.48..31.53 rows=7 width=4) (actual time=0.027..0.120 rows=86.88 loops=100)
+                                             Recheck Cond: (patient_id = pp.patient_id)
+                                             Heap Blocks: exact=8369
+                                             Buffers: shared hit=8686
+                                             ->  Bitmap Index Scan on idx_visit_patient_date  (cost=0.00..4.48 rows=7 width=0) (actual time=0.013..0.013 rows=86.88 loops=100)
+                                                   Index Cond: (patient_id = pp.patient_id)
+                                                   Index Searches: 100
+                                                   Buffers: shared hit=317
+                                       ->  Index Scan using idx_labresult_visit on labresult r2  (cost=0.42..8.46 rows=2 width=13) (actual time=0.003..0.003 rows=1.23 loops=8688)
+                                             Index Cond: (visit_id = v2.visit_id)
+                                             Index Searches: 8688
+                                             Buffers: shared hit=32052
+                                 ->  Index Scan using labtest_pkey on labtest t2  (cost=0.14..0.16 rows=1 width=24) (actual time=0.001..0.001 rows=0.12 loops=10668)
+                                       Index Cond: (test_id = r2.test_id)
+                                       Filter: ((r2.result_value < ref_min) OR (r2.result_value > ref_max))
+                                       Rows Removed by Filter: 1
+                                       Index Searches: 10668
+                                       Buffers: shared hit=10669
+ Planning:
+   Buffers: shared hit=74
+ Planning Time: 1.728 ms
+ Execution Time: 639.356 ms
+(94 rows)
+
+
+========== Q5 sorgu maliyeti (son 30 günde izin alan doktorlar) ==========
+ isinma 
+--------
+    364
+(1 row)
+
+                                                                                        QUERY PLAN                                                                                         
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Subquery Scan on q5_cost  (cost=1130.93..1135.48 rows=364 width=106) (actual time=13.966..14.069 rows=364.00 loops=1)
+   Buffers: shared hit=220
+   ->  Sort  (cost=1130.93..1131.84 rows=364 width=110) (actual time=13.964..13.999 rows=364.00 loops=1)
+         Sort Key: (rank() OVER w2), dep.name, (concat_ws(' '::text, d.title, p.first_name, p.last_name))
+         Sort Method: quicksort  Memory: 68kB
+         Buffers: shared hit=220
+         ->  WindowAgg  (cost=1108.18..1115.45 rows=364 width=110) (actual time=13.213..13.585 rows=364.00 loops=1)
+               Window: w2 AS (ORDER BY (count(*)) ROWS UNBOUNDED PRECEDING)
+               Storage: Memory  Maximum Storage: 17kB
+               Buffers: shared hit=220
+               ->  Sort  (cost=1108.17..1109.08 rows=364 width=91) (actual time=13.193..13.229 rows=364.00 loops=1)
+                     Sort Key: (count(*)) DESC
+                     Sort Method: quicksort  Memory: 64kB
+                     Buffers: shared hit=220
+                     ->  WindowAgg  (cost=1085.42..1092.68 rows=364 width=91) (actual time=12.762..13.025 rows=364.00 loops=1)
+                           Window: w1 AS (PARTITION BY d.department_id ORDER BY (count(*)) ROWS UNBOUNDED PRECEDING)
+                           Storage: Memory  Maximum Storage: 17kB
+                           Buffers: shared hit=220
+                           ->  Sort  (cost=1085.40..1086.31 rows=364 width=83) (actual time=12.747..12.782 rows=364.00 loops=1)
+                                 Sort Key: d.department_id, (count(*)) DESC
+                                 Sort Method: quicksort  Memory: 61kB
+                                 Buffers: shared hit=220
+                                 ->  Hash Join  (cost=968.52..1069.92 rows=364 width=83) (actual time=10.721..12.522 rows=364.00 loops=1)
+                                       Hash Cond: (d.institution_id = i.institution_id)
+                                       Buffers: shared hit=220
+                                       ->  Hash Join  (cost=966.95..1067.23 rows=364 width=58) (actual time=10.682..12.366 rows=364.00 loops=1)
+                                             Hash Cond: (d.department_id = dep.department_id)
+                                             Buffers: shared hit=219
+                                             ->  Merge Join  (cost=965.62..1064.67 rows=364 width=45) (actual time=10.650..12.231 rows=364.00 loops=1)
+                                                   Merge Cond: (d.person_id = p.person_id)
+                                                   Buffers: shared hit=218
+                                                   ->  Merge Join  (cost=965.05..1037.33 rows=364 width=40) (actual time=10.625..11.962 rows=364.00 loops=1)
+                                                         Merge Cond: (s.doctor_id = d.person_id)
+                                                         Buffers: shared hit=204
+                                                         ->  GroupAggregate  (cost=964.90..1010.99 rows=364 width=20) (actual time=10.607..11.713 rows=364.00 loops=1)
+                                                               Group Key: s.doctor_id
+                                                               Buffers: shared hit=200
+                                                               ->  Sort  (cost=964.90..975.51 rows=4245 width=8) (actual time=10.588..10.942 rows=4216.00 loops=1)
+                                                                     Sort Key: s.doctor_id, s.patient_id
+                                                                     Sort Method: quicksort  Memory: 291kB
+                                                                     Buffers: shared hit=200
+                                                                     ->  Seq Scan on datashare s  (cost=0.00..709.11 rows=4245 width=8) (actual time=0.008..9.110 rows=4216.00 loops=1)
+                                                                           Filter: ((granted_at <= LOCALTIMESTAMP) AND (granted_at > (LOCALTIMESTAMP - '30 days'::interval)))
+                                                                           Rows Removed by Filter: 18411
+                                                                           Buffers: shared hit=200
+                                                         ->  Index Scan using doctor_pkey on doctor d  (cost=0.15..17.15 rows=400 width=20) (actual time=0.014..0.095 rows=400.00 loops=1)
+                                                               Index Searches: 1
+                                                               Buffers: shared hit=4
+                                                   ->  Index Scan using person_pkey on person p  (cost=0.29..3189.37 rows=60405 width=17) (actual time=0.021..0.116 rows=405.00 loops=1)
+                                                         Index Searches: 1
+                                                         Buffers: shared hit=14
+                                             ->  Hash  (cost=1.15..1.15 rows=15 width=17) (actual time=0.011..0.011 rows=15.00 loops=1)
+                                                   Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                                   Buffers: shared hit=1
+                                                   ->  Seq Scan on department dep  (cost=0.00..1.15 rows=15 width=17) (actual time=0.005..0.007 rows=15.00 loops=1)
+                                                         Buffers: shared hit=1
+                                       ->  Hash  (cost=1.25..1.25 rows=25 width=33) (actual time=0.023..0.023 rows=25.00 loops=1)
+                                             Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                                             Buffers: shared hit=1
+                                             ->  Seq Scan on institution i  (cost=0.00..1.25 rows=25 width=33) (actual time=0.012..0.015 rows=25.00 loops=1)
+                                                   Buffers: shared hit=1
+ Planning:
+   Buffers: shared hit=37
+ Planning Time: 1.056 ms
+ Execution Time: 14.237 ms
+(65 rows)
+
