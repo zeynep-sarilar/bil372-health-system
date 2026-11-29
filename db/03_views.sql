@@ -122,6 +122,65 @@ LEFT JOIN Person pp     ON pp.person_id = a.patient_id;
 
 -- ---------- Muayene / Tanı / Reçete (Delfin) ----------
 
+-- v_visit_history: hastanın "Muayene Geçmişi" ve doktorun hasta kaydı ekranları.
+-- Her muayene için tek satır. Tanılar ve reçete sayısı GROUP BY yerine bağlı alt sorguyla
+-- (correlated subquery) alınır: böylece "WHERE patient_id = ?" filtresi doğrudan Visit'e
+-- iner ve idx_visit_patient_date kullanılır; büyük tablolar önce birleştirilip sonra
+-- gruplanmaz.
+-- Not: kurum muayenenin yapıldığı kurumdur (Visit.institution_id, tarihsel); poliklinik
+-- doktorun şu anki polikliniğidir (Visit'te ayrıca saklanmaz).
+CREATE OR REPLACE VIEW v_visit_history WITH (security_invoker = true) AS
+SELECT v.visit_id,
+       v.visit_date,
+       v.appointment_id,
+       v.patient_id,
+       pp.first_name || ' ' || pp.last_name                       AS patient_name,
+       v.doctor_id,
+       concat_ws(' ', d.title, pd.first_name, pd.last_name)      AS doctor_name,
+       dep.name                                                   AS department_name,
+       v.institution_id,
+       i.name                                                     AS institution_name,
+       v.complaint,
+       v.notes,
+       (SELECT string_agg(dg.icd_code || ' ' || coalesce(dg.description, ''), '; '
+                          ORDER BY dg.diagnosis_id)
+          FROM Diagnosis dg WHERE dg.visit_id = v.visit_id)       AS diagnoses,
+       (SELECT count(*) FROM Prescription pr WHERE pr.visit_id = v.visit_id)
+                                                                  AS prescription_count
+FROM Visit v
+JOIN Person pp       ON pp.person_id = v.patient_id
+JOIN Doctor d        ON d.person_id = v.doctor_id
+JOIN Person pd       ON pd.person_id = d.person_id
+JOIN Department dep  ON dep.department_id = d.department_id
+JOIN Institution i   ON i.institution_id = v.institution_id;
+
+-- v_prescription_detail: "Reçetelerim" ve muayene ayrıntısı ekranları. Reçetedeki her ilaç için bir satır.
+-- ends_on: ilacın kullanım süresinin bittiği gün; is_active ekranda "kullanımda" etiketi için.
+CREATE OR REPLACE VIEW v_prescription_detail WITH (security_invoker = true) AS
+SELECT pr.prescription_id,
+       pr.prescription_no,
+       pr.issued_at,
+       v.visit_id,
+       v.visit_date,
+       v.patient_id,
+       v.doctor_id,
+       concat_ws(' ', d.title, pd.first_name, pd.last_name)      AS doctor_name,
+       m.medicine_id,
+       m.name                                                     AS medicine_name,
+       m.active_ingredient,
+       m.form,
+       it.dose,
+       it.frequency,
+       it.duration_days,
+       (pr.issued_at::date + it.duration_days)                    AS ends_on,
+       (pr.issued_at::date + it.duration_days) >= CURRENT_DATE    AS is_active
+FROM Prescription pr
+JOIN Visit v             ON v.visit_id = pr.visit_id
+JOIN PrescriptionItem it ON it.prescription_id = pr.prescription_id
+JOIN Medicine m          ON m.medicine_id = it.medicine_id
+JOIN Doctor d            ON d.person_id = v.doctor_id
+JOIN Person pd           ON pd.person_id = d.person_id;
+
 
 -- ---------- Tahlil / Paylaşım (İpek) ----------
 

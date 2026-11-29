@@ -16,6 +16,12 @@ CREATE INDEX idx_appointment_patient_status ON Appointment (patient_id, status);
 -- ---------- Muayene / Tanı / Reçete (Delfin) ----------
 CREATE INDEX idx_visit_patient_date         ON Visit (patient_id, visit_date);
 CREATE INDEX idx_diagnosis_visit            ON Diagnosis (visit_id);
+-- Doktorun muayeneleri (Muayene Kaydı ekranı, Q3): Visit'i doktora göre arar.
+CREATE INDEX idx_visit_doctor_date          ON Visit (doctor_id, visit_date);
+-- Prescription.visit_id yabancı anahtarı: PostgreSQL FK sütununa kendiliğinden indeks
+-- açmaz. Muayenenin reçeteleri (v_visit_history, Q3) ve Visit silinirken RESTRICT
+-- denetimi bu indeksi kullanır.
+CREATE INDEX idx_prescription_visit         ON Prescription (visit_id);
 
 -- ---------- Tahlil / Paylaşım (İpek) ----------
 CREATE INDEX idx_labresult_visit            ON LabResult (visit_id);
