@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Doktor düzenle')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <style>
+        .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
+        label.inline { flex-direction: row; align-items: center; gap: 6px; }
+    </style>
+
+    <p><a th:href="@{/admin/doctors}">← Doktor Yönetimi</a></p>
+    <h1 th:text="${doc.title} + ' ' + ${doc.first_name} + ' ' + ${doc.last_name}">Doktor</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+
+    <div class="cols">
+        <div class="card">
+            <h3>Kişi bilgileri</h3>
+            <table>
+                <tr><th>TC kimlik no</th><td th:text="${doc.tc_no}"></td></tr>
+                <tr><th>Doğum tarihi</th><td th:text="${#dates.format(doc.birth_date, 'dd.MM.yyyy')}"></td></tr>
+                <tr><th>Cinsiyet</th><td th:text="${doc.gender}"></td></tr>
+                <tr><th>E-posta</th><td th:text="${doc.email}"></td></tr>
+                <tr><th>Telefon</th><td th:text="${doc.phone}"></td></tr>
+                <tr><th>Diploma no</th><td th:text="${doc.diploma_no}"></td></tr>
+                <tr><th>Muayene sayısı</th><td th:text="${doc.visit_count}"></td></tr>
+                <tr><th>Gelecek randevu</th><td th:text="${doc.upcoming_count}"></td></tr>
+            </table>
+            <p class="muted" style="margin-top:8px">
+                İletişim bilgilerini doktor kendi Profil sayfasından günceller. Muayene ve randevu kayıtları
+                doktora bağlı olduğu için doktor kaydı silinmez.
+            </p>
+        </div>
+
+        <div class="card">
+            <h3>Unvan, kurum ve poliklinik</h3>
+            <p class="muted" style="margin-bottom:12px"
+               th:text="'Şu an: ' + ${doc.institution_name} + ' — ' + ${doc.department_name}"></p>
+            <form class="stack" th:action="@{/admin/doctors/{id}(id=${doc.person_id})}" method="post">
+                <label>Unvan
+                    <select name="title">
+                        <option th:each="t : ${titles}" th:value="${t}" th:text="${t}" th:selected="${t == doc.title}">Uzm. Dr.</option>
+                    </select>
+                </label>
+                <label>Kurum ve poliklinik
+                    <select name="placement" required>
+                        <optgroup th:each="g : ${pairsByInstitution}" th:label="${g.key}">
+                            <option th:each="x : ${g.value}"
+                                    th:with="v=${x.institution_id} + ':' + ${x.department_id}"
+                                    th:value="${v}" th:selected="${v == currentPlacement}"
+                                    th:text="${x.department_name} + ' — ' + ${x.institution_name}">Poliklinik</option>
+                        </optgroup>
+                    </select>
+                </label>
+                <label class="inline" th:if="${doc.upcoming_count > 0}">
+                    <input type="checkbox" name="confirmMove" value="true">
+                    <span th:text="'Doktorun ' + ${doc.upcoming_count} + ' gelecek randevusu yeni kurumda görünecek; onaylıyorum'"></span>
+                </label>
+                <button type="submit">Kaydet</button>
+            </form>
+            <p class="muted" style="margin-top:8px">
+                Geçmiş muayenelerin kurumu ayrıca saklandığı için (Visit.institution_id) taşıma geçmiş kayıtları değiştirmez.
+            </p>
+        </div>
+    </div>
+</main>
+</body>
+</html>
