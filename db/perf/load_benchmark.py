@@ -254,7 +254,9 @@ def main():
         out("| Yöntem | Süre | \\copy'ye göre |")
         out("|---|---:|---:|")
         for name, sec in res.items():
-            ratio = f"{sec / base:,.0f}".replace(",", ".")
+            r = sec / base
+            # 10'un altında bir ondalık göster (1,5× "~2×" ya da "~1×" diye yuvarlanmasın).
+            ratio = f"{r:.1f}".replace(".", ",") if r < 10 else f"{r:,.0f}".replace(",", ".")
             out(f"| {name} | {fmt_s(sec * 1000)} | ~{ratio}× |")
     finally:
         if not args.keep:
