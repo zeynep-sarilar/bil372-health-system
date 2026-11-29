@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Günlük Randevular')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <style>
+        form.inline { display: inline; margin: 0; }
+        button.small { padding: 5px 10px; font-size: .85rem; background: var(--danger); }
+        .summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
+        tr.empty td { color: var(--muted); }
+    </style>
+
+    <h1>Günlük Randevular</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+
+    <div class="toolbar">
+        <a class="btn" th:href="@{/doctor/appointments(date=${day.minusDays(1)})}">&larr; Önceki gün</a>
+        <form th:action="@{/doctor/appointments}" method="get">
+            <label>Gün <input type="date" name="date" th:value="${day}"></label>
+            <button type="submit">Göster</button>
+        </form>
+        <a class="btn" th:href="@{/doctor/appointments(date=${day.plusDays(1)})}">Sonraki gün &rarr;</a>
+        <a class="btn" th:unless="${isToday}" th:href="@{/doctor/appointments}">Bugün</a>
+    </div>
+
+    <h3 th:text="${#temporals.format(day, 'dd.MM.yyyy EEEE')}"></h3>
+    <p th:if="${total == 0}" class="muted">Bu gün poliklinik yok (açılmış slot yok).</p>
+
+    <div th:unless="${total == 0}">
+        <div class="summary">
+            <span class="badge" th:text="${total} + ' slot'"></span>
+            <span class="badge" th:text="${empty} + ' boş'"></span>
+            <span class="badge warn" th:text="${waiting} + ' bekleniyor'"></span>
+            <span class="badge ok" th:text="${done} + ' tamamlandı'"></span>
+            <span class="badge no" th:text="${noShow} + ' gelmedi'"></span>
+        </div>
+
+        <table>
+            <tr><th>Saat</th><th>Hasta</th><th>Durum</th><th></th></tr>
+            <tr th:each="s : ${slots}" th:classappend="${s.appointment_id == null} ? 'empty'">
+                <td th:text="${#dates.format(s.slot_start, 'HH:mm')} + '–' + ${#dates.format(s.slot_end, 'HH:mm')}"></td>
+                <td th:text="${s.appointment_id == null} ? '—' : ${s.patient_first_name} + ' ' + ${s.patient_last_name}"></td>
+                <td th:switch="${s.status}">
+                    <span th:case="null" th:text="${s.is_past} ? 'Boş (geçti)' : 'Boş'">Boş</span>
+                    <span th:case="'ALINDI'" class="badge warn">Bekleniyor</span>
+                    <span th:case="'TAMAMLANDI'" class="badge ok">Tamamlandı</span>
+                    <span th:case="'GELMEDI'" class="badge no">Gelmedi</span>
+                </td>
+                <td>
+                    <!--/* Muayene açma visit modülünde: randevuyu TAMAMLANDI yapar.
+                           Yalnızca bugün ve geçmiş günler için gösterilir. */-->
+                    <a th:if="${s.status == 'ALINDI' and !#temporals.createToday().isBefore(day)}" class="btn"
+                       th:href="@{/doctor/visits/new(appointmentId=${s.appointment_id})}">Muayene aç</a>
+                    <form class="inline" th:if="${s.status == 'ALINDI' and s.is_past}"
+                          th:action="@{/doctor/appointments/{id}/no-show(id=${s.appointment_id})}" method="post"
+                          onsubmit="return confirm('Hasta gelmedi olarak işaretlensin mi?')">
+                        <button class="small" type="submit">Gelmedi</button>
+                    </form>
+                    <a th:if="${s.visit_id != null}" th:href="@{/doctor/visits/{id}(id=${s.visit_id})}">Muayene kaydı</a>
+                </td>
+            </tr>
+        </table>
+    </div>
+</main>
+</body>
+</html>

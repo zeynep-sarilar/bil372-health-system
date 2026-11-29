@@ -45,7 +45,7 @@
                 <span th:case="'GELMEDI'" class="badge no">Gelinmedi</span>
                 <span th:case="'IPTAL'" class="badge"
                       th:text="'İptal (' + ${#dates.format(a.cancelled_at, 'dd.MM.yyyy')} + ')'">İptal</span>
-                <!-- Saati geçmiş ama doktorun henüz işaretlemediği randevu -->
+                <!--/* Saati geçmiş ama doktorun henüz işaretlemediği randevu */-->
                 <span th:case="'ALINDI'" class="badge warn">İşaretlenmedi</span>
             </td>
         </tr>

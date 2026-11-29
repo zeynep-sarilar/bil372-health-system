@@ -18,8 +18,8 @@
         <p class="muted" style="margin-bottom:12px">
             Önce il ve polikliniği seçin. Doktor seçmezseniz o ildeki tüm doktorların boş saatleri listelenir.
         </p>
-        <!-- GET formu: seçimler adres çubuğunda kalır, sayfa yenilenince kaybolmaz.
-             İl ya da poliklinik değişince form kendini gönderir (sonraki kutu ona göre dolar). -->
+        <!--/* GET formu: seçimler adres çubuğunda kalır, sayfa yenilenince kaybolmaz.
+             İl ya da poliklinik değişince form kendini gönderir (sonraki kutu ona göre dolar). */-->
         <form class="search" th:action="@{/patient/appointments/new}" method="get">
             <label>İl
                 <select name="city" onchange="this.form.departmentId.value=''; this.form.doctorId.value=''; this.form.submit()">
@@ -61,7 +61,7 @@
                     <td><span th:text="${s.institution_name}"></span><br>
                         <span class="muted" th:text="${s.district}"></span></td>
                     <td>
-                        <!-- Tarih data-when'de: Thymeleaf, on* özniteliklerine metin yerleştirmeye izin vermez -->
+                        <!--/* Tarih data-when'de: Thymeleaf, on* özniteliklerine metin yerleştirmeye izin vermez */-->
                         <form class="inline" th:action="@{/patient/appointments}" method="post"
                               th:data-when="${#dates.format(s.slot_start, 'dd.MM.yyyy HH:mm')}"
                               onsubmit="return confirm(this.dataset.when + ' için randevu alınsın mı?')">
