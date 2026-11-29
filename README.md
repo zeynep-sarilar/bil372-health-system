@@ -90,6 +90,6 @@ betik bitince indeksler yerindedir, veritabanı değişmez.
 
 | Klasör | İçerik |
 |---|---|
-| `db/` | `00_schema.sql` (tablolar, kısıtlar) · `01_triggers.sql` · `02_indexes.sql` · `setup.sql` (hepsini sırayla çalıştırır) · `tests/` |
+| `db/` | `00_schema.sql` (tablolar, kısıtlar) · `01_triggers.sql` · `02_indexes.sql` · `03_views.sql` · `setup.sql` (hepsini sırayla çalıştırır) · `tests/` |
 | `data/` | `generate.py` (sentetik veri üretici) · `gen/` (modül başına üreticiler) · `load.sql` (COPY ile toplu yükleme) |
 | `docs/` | Proje tanımı, ara rapor, yol haritası, diyagramlar |
