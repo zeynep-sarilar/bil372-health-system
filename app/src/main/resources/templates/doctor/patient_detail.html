@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Hasta Kayıtları')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <style>
+        .flag { font-weight: 600; white-space: nowrap; }
+        .flag.DUSUK, .flag.YUKSEK { color: var(--danger); }
+        tr.out td { background: var(--danger-bg); }
+        section { margin-top: 24px; }
+        .locked { color: var(--muted); font-style: italic; }
+    </style>
+
+    <p><a th:href="@{/doctor/patients}">← Hasta Kayıtları</a></p>
+    <h1 th:text="${patient.first_name} + ' ' + ${patient.last_name}">Hasta</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+
+    <div class="card">
+        <table>
+            <tr><th>Doğum tarihi</th><td th:text="${#dates.format(patient.birth_date, 'dd.MM.yyyy')}"></td>
+                <th>Cinsiyet</th><td th:text="${patient.gender}"></td>
+                <th>Kan grubu</th><td th:text="${patient.blood_type}"></td></tr>
+        </table>
+        <p class="muted" style="margin-top:8px">Geçerli izinler:
+            <span th:each="s, st : ${activeShares}"
+                  th:text="${scopes[s.scope]} + ' (bitiş ' + ${#dates.format(s.expires_at, 'dd.MM.yyyy')} + ')' + (${st.last} ? '' : ' · ')"></span>
+        </p>
+    </div>
+
+    <section>
+        <h3>Muayeneler ve tanılar</h3>
+        <p class="locked" th:unless="${canVisits}">Bu hasta muayene kayıtlarını sizinle paylaşmadı.</p>
+        <table th:if="${canVisits}">
+            <thead><tr><th>Tarih</th><th>Kurum / Poliklinik</th><th>Doktor</th><th>Şikâyet</th><th>Tanılar</th></tr></thead>
+            <tbody>
+            <tr th:each="v : ${visits}">
+                <td th:text="${#dates.format(v.visit_date, 'dd.MM.yyyy HH:mm')}"></td>
+                <td><span th:text="${v.institution_name}"></span><br><span class="muted" th:text="${v.department_name}"></span></td>
+                <td th:text="${v.doctor}"></td>
+                <td th:text="${v.complaint}"></td>
+                <td th:text="${v.diagnoses}"></td>
+            </tr>
+            <tr th:if="${visits.isEmpty()}"><td colspan="5" class="muted">Muayene kaydı yok.</td></tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section>
+        <h3>Reçeteler</h3>
+        <p class="locked" th:unless="${canPrescriptions}">Bu hasta reçetelerini sizinle paylaşmadı.</p>
+        <table th:if="${canPrescriptions}">
+            <thead><tr><th>Tarih</th><th>Reçete no</th><th>Doktor</th><th>İlaçlar</th></tr></thead>
+            <tbody>
+            <tr th:each="p : ${prescriptions}">
+                <td th:text="${#dates.format(p.issued_at, 'dd.MM.yyyy')}"></td>
+                <td th:text="${p.prescription_no}"></td>
+                <td th:text="${p.doctor}"></td>
+                <td th:text="${p.items}"></td>
+            </tr>
+            <tr th:if="${prescriptions.isEmpty()}"><td colspan="4" class="muted">Reçete yok.</td></tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section>
+        <h3>Tahlil sonuçları</h3>
+        <p class="locked" th:unless="${canLabs}">Bu hasta tahlil sonuçlarını sizinle paylaşmadı.</p>
+        <table th:if="${canLabs}">
+            <thead><tr><th>Tarih</th><th>Tahlil</th><th>Sonuç</th><th>Referans</th><th>Durum</th><th>Kurum</th></tr></thead>
+            <tbody>
+            <tr th:each="r : ${labs}" th:classappend="${r.result_flag != 'NORMAL'} ? 'out'">
+                <td th:text="${#dates.format(r.result_date, 'dd.MM.yyyy HH:mm')}"></td>
+                <td th:text="${r.test_name}"></td>
+                <td><b th:text="${r.result_value}"></b> <span class="muted" th:text="${r.unit}"></span></td>
+                <td><span th:text="${r.ref_min}"></span> – <span th:text="${r.ref_max}"></span></td>
+                <td><span class="flag" th:classappend="${r.result_flag}"
+                          th:text="${r.result_flag == 'DUSUK'} ? '↓ Düşük' : (${r.result_flag == 'YUKSEK'} ? '↑ Yüksek' : 'Normal')"></span></td>
+                <td th:text="${r.institution_name}"></td>
+            </tr>
+            <tr th:if="${labs.isEmpty()}"><td colspan="6" class="muted">Tahlil sonucu yok.</td></tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+</body>
+</html>

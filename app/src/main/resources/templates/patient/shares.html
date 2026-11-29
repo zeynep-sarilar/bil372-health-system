@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Paylaşım İzinleri')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <style>
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: .8rem; font-weight: 600; }
+        .badge.on { background: var(--ok-bg); color: var(--primary-2); }
+        .badge.off { background: #eef2f6; color: var(--muted); }
+        form.inline { display: inline; margin: 0; }
+        button.small { padding: 5px 10px; font-size: .85rem; background: var(--danger); }
+        .grant { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 12px; align-items: end; }
+        @media (max-width: 760px) { .grant { grid-template-columns: 1fr; } }
+    </style>
+
+    <h1>Paylaşım İzinleri</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+
+    <div class="card" style="margin-bottom:16px">
+        <h3>Doktora süreli izin ver</h3>
+        <p class="muted" style="margin-bottom:12px">
+            İzin verdiğiniz doktor, seçtiğiniz kayıtlarınızı izin süresi boyunca görebilir.
+            İzni istediğiniz zaman geri alabilirsiniz.
+        </p>
+        <form class="grant" th:action="@{/patient/shares}" method="post">
+            <label>Doktor
+                <select name="doctorId" required>
+                    <option value="">Doktor seçin…</option>
+                    <optgroup th:each="g : ${doctorsByDepartment}" th:label="${g.key}">
+                        <option th:each="d : ${g.value}" th:value="${d.person_id}"
+                                th:text="${d.title} + ' ' + ${d.first_name} + ' ' + ${d.last_name} + ' — ' + ${d.institution_name} + ' (' + ${d.city} + ')'">Doktor</option>
+                    </optgroup>
+                </select>
+            </label>
+            <label>Kapsam
+                <select name="scope" required>
+                    <option th:each="s : ${scopes}" th:value="${s.key}" th:text="${s.value}">Kapsam</option>
+                </select>
+            </label>
+            <label>Süre
+                <select name="days" required>
+                    <option th:each="d : ${durations}" th:value="${d}" th:text="${d} + ' gün'"
+                            th:selected="${d == 30}">30 gün</option>
+                </select>
+            </label>
+            <button type="submit">İzin ver</button>
+        </form>
+    </div>
+
+    <h3>İzinlerim</h3>
+    <table>
+        <thead>
+        <tr><th>Doktor</th><th>Poliklinik / Kurum</th><th>Kapsam</th><th>Verilme</th><th>Bitiş</th><th>Durum</th><th></th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="s : ${shares}">
+            <td th:text="${s.doctor_title} + ' ' + ${s.doctor_first_name} + ' ' + ${s.doctor_last_name}"></td>
+            <td><span th:text="${s.department_name}"></span><br><span class="muted" th:text="${s.institution_name}"></span></td>
+            <td th:text="${scopes[s.scope]}"></td>
+            <td th:text="${#dates.format(s.granted_at, 'dd.MM.yyyy HH:mm')}"></td>
+            <td th:text="${#dates.format(s.expires_at, 'dd.MM.yyyy HH:mm')}"></td>
+            <td>
+                <span class="badge on" th:if="${s.is_active}">Geçerli</span>
+                <span class="badge off" th:unless="${s.is_active}">Sona erdi</span>
+            </td>
+            <td>
+                <form class="inline" th:if="${s.is_active}" th:action="@{/patient/shares/{id}/revoke(id=${s.share_id})}" method="post"
+                      onsubmit="return confirm('Bu izni geri almak istediğinize emin misiniz?')">
+                    <button class="small" type="submit">Geri al</button>
+                </form>
+            </td>
+        </tr>
+        <tr th:if="${shares.isEmpty()}"><td colspan="7" class="muted">Henüz kimseye izin vermediniz.</td></tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>
