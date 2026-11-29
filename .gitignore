@@ -6,3 +6,6 @@ CLAUDE.local.md
 # Üretilen veri
 data/out/
 __pycache__/
+
+# Uygulama derleme çıktısı
+app/target/

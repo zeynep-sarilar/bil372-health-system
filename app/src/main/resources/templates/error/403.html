@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Yetkisiz')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <div class="card">
+        <h1>Bu sayfaya erişim yetkiniz yok</h1>
+        <p class="muted" th:text="${path}"></p>
+        <a th:href="@{/}">Ana sayfaya dön</a>
+    </div>
+</main>
+</body>
+</html>

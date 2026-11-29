@@ -86,10 +86,36 @@ psql -U postgres -d bil372 -f db/perf/appointment_index_perf.sql > db/perf/appoi
 Performans betikleri indeksi `BEGIN; DROP INDEX ...; ROLLBACK;` ile geçici olarak kaldırır;
 betik bitince indeksler yerindedir, veritabanı değişmez.
 
+## Uygulamayı çalıştırma
+
+1. Repo kökünde `.env.example` dosyasını `.env` adıyla kopyalayın ve `DB_PASSWORD`'ü kendi PostgreSQL şifrenizle doldurun.
+2. Uygulamayı başlatın (Maven kurmanıza gerek yok, `mvnw` indirir):
+
+```bash
+cd app
+./mvnw spring-boot:run          # Windows: mvnw.cmd spring-boot:run
+```
+
+3. Tarayıcıda http://localhost:8080 adresini açın. Demo hesapları (şifre `Parola123`):
+   `admin@demo.test` · `doktor@demo.test` · `hasta@demo.test`. TC kimlik no ile de giriş yapılabilir.
+
+Konsolda her transaction için `BEGIN` / `COMMIT` / `ROLLBACK` satırları görünür.
+Henüz yazılmamış menü sayfaları "yapım aşamasında" sayfası ve modül sahibini gösterir.
+
+### Yeni sayfa eklerken
+
+- Kalıp: `app/src/main/java/.../common/ProfileController.java` (okuma `tx.read`, yazma `tx.run`, hata mesajı `SqlErrors`).
+- URL'ler `common/Menu.java`'daki gibi olmalı. `/patient/**`, `/doctor/**`, `/admin/**` yollarına yalnızca ilgili rol girebilir.
+- Çok tablolu işlemler `tx.run("İşlem adı", conn -> { ... })` içinde yapılır: hata olursa ROLLBACK otomatik.
+  Kullanıcıya gösterilecek iş kuralı hataları için `throw new UserException("...")`.
+- Her sorgu `PreparedStatement` ile, parametreler `?` ile verilir. Kullanıcı girdisi SQL metnine eklenmez.
+- Şablonlar `templates/{patient,doctor,admin}/` altında, ortak başlık için `common/layout.html`'deki iskeleti kopyalayın.
+
 ## Klasörler
 
 | Klasör | İçerik |
 |---|---|
 | `db/` | `00_schema.sql` (tablolar, kısıtlar) · `01_triggers.sql` · `02_indexes.sql` · `03_views.sql` · `setup.sql` (hepsini sırayla çalıştırır) · `tests/` |
 | `data/` | `generate.py` (sentetik veri üretici) · `gen/` (modül başına üreticiler) · `load.sql` (COPY ile toplu yükleme) |
+| `app/` | Spring Boot uygulaması (Java 17, düz JDBC, Thymeleaf). Ortak kod `common/`, modüller `appointment/`, `visit/`, `lab/`, `share/`, `admin/` |
 | `docs/` | Proje tanımı, ara rapor, yol haritası, diyagramlar |
