@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="tr">
+<head th:replace="~{common/layout :: head('Takvim Yönetimi')}"></head>
+<body>
+<header th:replace="~{common/layout :: header}"></header>
+<main>
+    <style>
+        form.inline { display: inline; margin: 0; }
+        button.small { padding: 5px 10px; font-size: .85rem; background: var(--danger); }
+        .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+        .grid .wide { grid-column: span 4; }
+        @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } .grid .wide { grid-column: span 1; } }
+        .summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
+        tr.empty td { color: var(--muted); }
+    </style>
+
+    <h1>Takvim Yönetimi</h1>
+    <div th:replace="~{common/layout :: alerts}"></div>
+
+    <!--/* 1) Doktor ve gün seçimi */-->
+    <form class="toolbar" th:action="@{/admin/schedules}" method="get">
+        <label>Doktor
+            <select name="doctor" required>
+                <option value="">Seçin…</option>
+                <optgroup th:each="g : ${doctorsByInstitution}" th:label="${g.key}">
+                    <option th:each="d : ${g.value}" th:value="${d.person_id}"
+                            th:selected="${doctor != null && doctor == d.person_id}"
+                            th:text="${d.department_name} + ' — ' + ${d.title} + ' ' + ${d.first_name} + ' ' + ${d.last_name}">Doktor</option>
+                </optgroup>
+            </select>
+        </label>
+        <label>Gün <input type="date" name="date" th:value="${day}"></label>
+        <button type="submit">Göster</button>
+    </form>
+
+    <p th:if="${doctor == null}" class="muted">Slotlarını görmek ve yeni slot açmak için bir doktor seçin.</p>
+    <p th:if="${doctor != null && doc == null}" class="muted">Doktor bulunamadı.</p>
+
+    <div th:if="${doc != null}">
+        <h2 th:text="${doc.title} + ' ' + ${doc.first_name} + ' ' + ${doc.last_name}"></h2>
+        <p class="muted" th:text="${doc.department_name} + ' — ' + ${doc.institution_name}"></p>
+
+        <!--/* 2) Toplu slot açma */-->
+        <details class="card" style="margin:16px 0" open>
+            <summary>Slot aç</summary>
+            <p class="muted" style="margin:8px 0 12px"
+               th:text="'Seçilen tarih aralığındaki her iş günü için, saat aralığı ' + ${slotMinutes}
+                        + ' dakikalık slotlara bölünür. Hafta sonu, geçmiş saatler ve zaten var olan slotlar atlanır. '
+                        + 'Tek seferde en fazla ' + ${maxDays} + ' gün.'"></p>
+            <form class="grid" th:action="@{/admin/schedules}" method="post">
+                <input type="hidden" name="doctor" th:value="${doc.person_id}">
+                <label>Başlangıç tarihi <input type="date" name="fromDate" th:value="${day}" required></label>
+                <label>Bitiş tarihi <input type="date" name="toDate" th:value="${day}" required></label>
+                <label>Başlangıç saati <input type="time" name="fromTime" value="09:00" step="900" required></label>
+                <label>Bitiş saati <input type="time" name="toTime" value="12:00" step="900" required></label>
+                <div class="wide"><button type="submit">Slotları aç</button></div>
+            </form>
+        </details>
+
+        <!--/* 3) Seçilen günün slotları */-->
+        <div class="toolbar">
+            <a class="btn" th:href="@{/admin/schedules(doctor=${doctor},date=${day.minusDays(1)})}">&larr; Önceki gün</a>
+            <a class="btn" th:href="@{/admin/schedules(doctor=${doctor},date=${day.plusDays(1)})}">Sonraki gün &rarr;</a>
+            <a class="btn" th:unless="${isToday}" th:href="@{/admin/schedules(doctor=${doctor})}">Bugün</a>
+        </div>
+
+        <h3 th:text="${#temporals.format(day, 'dd.MM.yyyy EEEE')}"></h3>
+        <p th:if="${slots.isEmpty()}" class="muted">Bu gün için açılmış slot yok.</p>
+
+        <div th:unless="${slots.isEmpty()}">
+            <div class="summary">
+                <span class="badge" th:text="${slots.size()} + ' slot'"></span>
+                <span class="badge" th:text="${emptyCount} + ' boş'"></span>
+                <span class="badge warn" th:text="${slots.size() - emptyCount} + ' dolu'"></span>
+            </div>
+            <table>
+                <tr><th>Saat</th><th>Hasta</th><th>Durum</th><th></th></tr>
+                <tr th:each="s : ${slots}" th:classappend="${s.appointment_id == null} ? 'empty'">
+                    <td th:text="${#dates.format(s.slot_start, 'HH:mm')} + '–' + ${#dates.format(s.slot_end, 'HH:mm')}"></td>
+                    <td th:text="${s.appointment_id == null} ? '—' : ${s.patient_first_name} + ' ' + ${s.patient_last_name}"></td>
+                    <td th:switch="${s.status}">
+                        <span th:case="null" th:text="${s.is_past} ? 'Boş (geçti)' : 'Boş'">Boş</span>
+                        <span th:case="'ALINDI'" class="badge warn">Alındı</span>
+                        <span th:case="'TAMAMLANDI'" class="badge ok">Tamamlandı</span>
+                        <span th:case="'GELMEDI'" class="badge no">Gelmedi</span>
+                    </td>
+                    <td>
+                        <!--/* Yalnızca gelecekteki ve hiç randevu kaydı olmayan slot silinebilir.
+                               İptal edilmiş randevusu olan slot RESTRICT nedeniyle silinemez. */-->
+                        <form class="inline" th:if="${!s.is_past and !s.has_history}"
+                              th:action="@{/admin/schedules/{id}/delete(id=${s.slot_id})}" method="post"
+                              onsubmit="return confirm('Bu slot kapatılsın (silinsin) mı?')">
+                            <button class="small" type="submit">Kapat</button>
+                        </form>
+                        <span th:if="${!s.is_past and s.appointment_id == null and s.has_history}" class="muted"
+                              title="Bu slotta iptal edilmiş randevu kaydı var; geçmiş korunduğu için silinemez.">İptal geçmişi var</span>
+                    </td>
+                </tr>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>
