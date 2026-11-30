@@ -1,8 +1,8 @@
 # 5.x Veri Yükleme
 
 > Yazan: Zeynep Sarılar. Bölüm numarası rapor birleştirilirken kesinleşecek.
-> Satır sayıları ve ölçümler tüm modüllerin verisiyle alınmıştır. **[Delfin]** ve **[İpek]**
-> ile işaretli yerlere kendi üreticilerinin kurallarını yazacaklar.
+> Satır sayıları ve ölçümler tüm modüllerin verisiyle alınmıştır. Muayene/tanı/reçete kuralları
+> Delfin Kütükcü tarafından yazılmıştır; **[İpek]** ile işaretli yere İpek kendi üreticisinin kurallarını yazacak.
 
 ## 5.x.1 Gereksinim
 
@@ -124,8 +124,36 @@ TAMAMLANDI randevuya karşılık gelir).
 
 ### Muayene, tanı ve reçete (`visits.py`)
 
-> **[Delfin]** Visit'in TAMAMLANDI randevulardan üretilmesi, tanı (ICD) dağılımı, ilaçlar,
-> "hiç reçete yazmamış doktorlar" (Q3) için kural, satır sayıları.
+> Yazan: Delfin Kütükcü.
+
+- **Muayene (Visit):** Her TAMAMLANDI randevu için tam bir muayene üretilir (262.824 satır).
+  Hasta, doktor ve kurum randevudakiyle aynıdır, muayene tarihi slotun başlangıcıdır. Bu
+  tutarlılığı `trg_visit_consistency` trigger'ı yükleme sırasında da denetler. Randevular zamana
+  göre sıralı işlendiği için `visit_id` ve reçete numaraları kronolojik artar. Muayenelerin
+  %35'inde kısa bir doktor notu vardır.
+- **Tanı (Diagnosis, IcdCode):** Şikâyet ve tanılar polikliniğe göre seçilir (Kardiyoloji'de
+  hipertansiyon, Dermatoloji'de akne gibi); her poliklinik için ağırlıklı bir ICD-10 listesi
+  vardır. Muayene başına 1 (%70), 2 (%25) ya da 3 (%5) tanı konur, ortalama 1,35. Aynı
+  muayenede aynı kod iki kez seçilmez (`UNIQUE (visit_id, icd_code)`). Profillerde geçen 69
+  kod `IcdCode` kataloğunu oluşturur; en sık tanılar I10 (hipertansiyon) ve E11.9 (tip 2
+  diyabet). Tanıların %15'inde tanıya özel bir not bulunur.
+- **İlaç (Medicine):** Ağrı kesici, antibiyotik, solunum, kalp, diyabet, mide, nöro-psikiyatri
+  gibi gruplardan 69 ilaçlık bir katalog (etken madde × doz × form). Ticari adlar uydurmadır.
+- **Reçete (Prescription):** Yalnızca ilaç grubu olan bir tanı konduysa reçete yazılabilir.
+  Reçeteyle bitme olasılığı polikliniğe göre değişir (Psikiyatri %77,5 ile en yüksek, Göz
+  Hastalıkları %20,7 ile en düşük); üstüne her doktorun kendi "reçete yazma eğilimi"
+  (0,6–1,3 katsayı) eklenir. Toplamda muayenelerin %51,6'sı reçeteyle biter (135.557 reçete).
+  Reçete, muayeneden 5–14 dakika sonra yazılır; numarası `ER<yıl>-<7 hane>` biçimindedir.
+- **Hiç reçete yazmamış doktorlar (Q3):** Doktorların %5'inin (400 doktordan 20'si) katsayısı
+  sıfırdır, yani muayene yapsalar da hiç reçete yazmazlar. Böylece Q3 anlamlı bir sonuç
+  döndürür. Demo doktoru her zaman reçete yazar ki ekranlar dolu görünsün.
+- **Reçete kalemi (PrescriptionItem):** Reçete başına 1–4 ilaç, ortalama 1,82 (246.577 satır).
+  İlk ilaç tanının grubundan, sonrakiler çoğunlukla aynı gruptan, bazen destekleyici bir ağrı
+  kesicidir. Aynı etken madde bir reçetede iki kez yer almaz. Kronik gruplarda (kalp, diyabet,
+  nöro-psikiyatri) kullanım süresi 30/60/90 gün, diğerlerinde 5–30 gündür.
+- **Boş reçete olmaz:** Ertelenmiş `trg_prescription_not_empty` trigger'ı COMMIT anında her
+  reçetenin en az bir kalemi olduğunu denetler. Yükleme tek transaction olduğu için bu kural
+  bütün veri için bir kez, sonda çalışır.
 
 ### Tahlil ve paylaşım (`labs.py`)
 
