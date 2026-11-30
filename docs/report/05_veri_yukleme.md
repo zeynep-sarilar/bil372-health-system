@@ -114,6 +114,14 @@ bir randevu sistemini taklit eden kurallarla üretilmiştir.
 - **Zaman tutarlılığı:** Randevu, slottan en fazla 30 gün önce alınmıştır; iptal, randevu
   alındıktan sonra ve slot saatinden önce yapılmıştır.
 - Aile hekimi randevularının %80'i hekimin kendi kayıtlı hastalarındandır.
+- **Hasta seçimi:** Aile hekiminin kendi kayıtlı hastaları dışındaki bütün randevularda hasta,
+  tüm hasta havuzundan ağırlıklı seçilir (Pareto dağılımı: birkaç hasta sık, çoğu seyrek randevu
+  alır). Demo hastasının ağırlığı ortalamanın yaklaşık 5 katıdır ki ekranları dolu görünsün.
+- **İl bilgisi yok:** Şemada hastanın ikamet ettiği il tutulmaz; bu yüzden randevular ilden
+  bağımsız dağıtılmıştır ve bir hasta farklı illerdeki doktorlardan randevu alabilir (demo
+  hastasının randevuları birçok ile yayılır). Gerçekte hastalar çoğunlukla kendi illerinde randevu
+  alır. Analitik sorguların hiçbiri hastanın iline bakmadığı için bu basitleştirme sorgu
+  sonuçlarını ve indeks ölçümlerini etkilemez.
 - `is_available`, slotta aktif randevu olup olmamasıyla tutarlı üretilir (bilinçli
   denormalizasyon; uygulamada randevu alma/iptal transaction'larında birlikte güncellenir).
 
