@@ -202,6 +202,6 @@ sözleşmedir, değişikliği grupça konuşulur.
 - [x] 5 analitik sorgu (`db/queries/q1..q5`)
 - [x] İndeks performans çıktıları (`db/perf/`: randevu, Q3, tahlil)
 - [ ] İndeks performans bölümünün rapora birleştirilmesi (İpek)
-- [ ] Web uygulaması: Muayene/Reçete (TX3) ve Tahlil/Paylaşım (TX4) tamam; Randevu ekranları (TX1, TX2) bekliyor
+- [x] Web uygulaması: Randevu (TX1, TX2, Günlük Randevular, Takvim Yönetimi), Muayene/Reçete (TX3), Tahlil/Paylaşım (TX4), Doktor Yönetimi
 - [ ] Son rapor
 - [ ] Demo hazırlığı
