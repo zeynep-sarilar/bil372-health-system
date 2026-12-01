@@ -1,7 +1,7 @@
 # 5.x Transaction Yönetimi ve Senaryolar
 
 > Yazan: Zeynep Sarılar (TX1, TX2, gelmedi işaretleme, eşzamanlılık). TX3 ve muayene açma
-> Delfin Kütükcü'nün, TX4 İpek Atak'ın kodundan ve notlarından aktarılmıştır. Bölüm numarası
+> Delfin Kütükcü'nün kodundan ve notlarından aktarılmıştır; TX4 ve testleri İpek Atak tarafından yazılmıştır. Bölüm numarası
 > rapor birleştirilirken kesinleşecek.
 
 ## 5.x.1 Yaklaşım
@@ -136,6 +136,22 @@ COMMIT
 - Kapsam veritabanında da `CHECK (scope IN ('TUMU','MUAYENE','RECETE','TAHLIL'))` ile, sürenin
   pozitif olması `CHECK (expires_at > granted_at)` ile korunur; Java'daki kontrol kullanıcıya
   anlaşılır bir mesaj vermek içindir. Sürenin üst sınırı yalnızca uygulamada denetlenir.
+- **TX1'den farkı: tekrarı önleyen asıl mekanizma kilittir.** TX1'de kilit unutulsa bile partial
+  unique index ikinci aktif randevuyu engeller. TX4'teki kural ("aynı doktora aynı kapsamda
+  *geçerli* bir izin") zamana bağlıdır ve unique index ile ifade edilemez: index koşulunda
+  yalnızca değişmeyen (immutable) ifadeler kullanılabilir, `LOCALTIMESTAMP` ise değişir
+  (`functions in index predicate must be marked IMMUTABLE`). Veritabanı düzeyinde bir alternatif
+  olarak exclusion constraint denenmiştir:
+  `EXCLUDE USING gist (patient_id WITH =, doctor_id WITH =, scope WITH =, tsrange(granted_at, expires_at) WITH &&)`.
+  Bu kısıt aynı kapsamda geçerlilik süresi çakışan iki izni engeller ve mevcut veride sorunsuz
+  kurulur. Yine de şemaya eklenmemiştir: (1) "TUMU diğer kapsamları da kapsar" kuralını ifade
+  edemez, kilit yine gerekir; (2) `btree_gist` eklentisini gerektirir; (3) `DataShare`'e yazan tek
+  yol TX4'tür ve kilidin doğru çalıştığı aşağıda eşzamanlı istekle test edilmiştir. Ek güvence
+  olarak eklenmesi gelecek çalışma olarak not edilmiştir.
+- **İzin geri alma** ayrı ve tek adımlı bir transaction'dır: satır silinmez,
+  `UPDATE DataShare SET expires_at = LOCALTIMESTAMP WHERE share_id = ? AND patient_id = ? AND <geçerli>`
+  çalışır. Güncellenen satır yoksa (başka hastanın izni, süresi dolmuş ya da zaten geri alınmış
+  izin) ROLLBACK yapılır. İzin geçmişi korunur; Q5 geri alınmış izinleri de sayar.
 
 ### Ek: Muayene açma ve gelmedi işaretleme
 
@@ -200,16 +216,37 @@ SELECT count(*) FROM v_doctor_schedule WHERE is_available = (appointment_id IS N
 | Gelmedi | Saati geçmiş ALINDI randevu | COMMIT; slot dolu kalır |
 | Gelmedi | Tekrar / gelecek randevu / başka doktorun randevusu | ROLLBACK + mesaj |
 | TX3 | Aynı ilaç iki kez / hiç ilaç yok | ROLLBACK (birincil anahtar / ertelenmiş trigger); Delfin'in testi, ekran görüntüsü `docs/screenshots/delfin-04-doktor-recete-rollback.png` |
+| TX4 | Yeni izin / dar bir izin varken daha geniş kapsam (TAHLIL varken TUMU) / geri alınmış iznin yeniden verilmesi | COMMIT |
+| TX4 | Aynı kapsamda ya da onu kapsayan (TUMU) geçerli izin varken | ROLLBACK + mesaj; ekran görüntüsü `docs/screenshots/ipek-05-hasta-izin-rollback.png` |
+| TX4 | Süre 0 ya da 365 günden fazla / geçersiz kapsam / olmayan doktor ya da doktor olmayan kişi | ROLLBACK + mesaj |
+| TX4 | Aynı hasta, doktor ve kapsam için **10 eşzamanlı istek** | 1 COMMIT, 9 ROLLBACK; veritabanında tek izin |
+| İzin geri alma | Hastanın kendi geçerli izni | COMMIT; izin "Sona erdi", satır silinmez |
+| İzin geri alma | Başka hastanın / süresi dolmuş / zaten geri alınmış izni | ROLLBACK + mesaj |
 
-TX1, TX2 ve gelmedi işaretleme testleri, `bil372` veritabanının bir kopyasında
-(`CREATE DATABASE ... TEMPLATE bil372`) yapılmıştır; asıl veri değişmemiştir. TX4'ün testleri
-bu bölüme eklenmemiştir: **[İpek]**.
+TX1, TX2, gelmedi işaretleme, TX4 ve izin geri alma testleri, `bil372` veritabanının bir
+kopyasında (`CREATE DATABASE ... TEMPLATE bil372`) yapılmıştır; asıl veri değişmemiştir.
+
+TX4 ve izin geri alma testleri, çalışan uygulamaya demo hastası oturumuyla HTTP istekleri
+gönderilerek yapılmıştır (13 ardışık istek + 10 eşzamanlı istek). Eşzamanlılık testinde 10 ayrı
+oturum aynı anda aynı doktora aynı kapsamda izin istemiştir. İsteklerin hepsi hasta satırının
+`FOR UPDATE` kilidinde sıraya girmiş; ilki izni eklemiş, diğer dokuzu kilit açıldığında yeni
+izni görüp geri alınmıştır. Uygulama konsolunda 20 `BEGIN [İzin verme (TX4)]`, 4 `COMMIT`,
+16 `ROLLBACK` satırı görülmüş; test sonunda aynı hasta–doktor–kapsam için birden fazla geçerli
+izin bulunmadığı veritabanından doğrulanmıştır:
+
+```sql
+SELECT count(*) FROM (SELECT patient_id, doctor_id, scope FROM DataShare
+                       WHERE granted_at <= LOCALTIMESTAMP AND expires_at > LOCALTIMESTAMP
+                       GROUP BY 1, 2, 3 HAVING count(*) > 1) x;   -- 0
+```
 
 ## 5.x.5 Demoda gösterim
 
 **1. Uygulama:** Hasta olarak Randevu Al → bir slot alınır (konsolda `BEGIN` / `COMMIT`); aynı slot
 ikinci kez denenir (`ROLLBACK`). Randevularım → iptal (TX2). Doktor olarak Reçete Yaz → aynı
-ilacı iki satıra seçip ROLLBACK gösterilir (TX3).
+ilacı iki satıra seçip ROLLBACK gösterilir (TX3). Hasta olarak Paylaşım İzinleri → yeni bir
+doktora izin verilir (TX4, `COMMIT`); demo doktoruna (zaten TUMU izni var) herhangi bir kapsamda
+izin denenir (`ROLLBACK`); verilen izin geri alınır ve "Sona erdi" olarak listede kalır.
 
 **2. Eşzamanlılık betiği:** Uygulama çalışırken:
 
