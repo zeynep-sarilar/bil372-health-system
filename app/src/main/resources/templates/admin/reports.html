@@ -18,7 +18,7 @@
     <div class="tabs">
         <a th:each="q : ${queries}" th:href="@{/admin/reports(q=${q.file})}"
            th:classappend="${selected != null && selected.file == q.file} ? 'active'"
-           th:text="${#strings.substringBefore(q.title, ' —')}">Q1</a>
+           th:text="${#strings.toUpperCase(#strings.substringBefore(q.file, '_'))}">Q1</a>
     </div>
 
     <div th:if="${selected != null}">
@@ -39,7 +39,7 @@
                 <thead><tr><th th:each="c : ${columns}" th:text="${c}"></th></tr></thead>
                 <tbody>
                 <tr th:each="r : ${rows}">
-                    <td th:each="c : ${columns}" th:text="${r[c]}"></td>
+                    <td th:each="c : ${columns}" th:text="${r.get(c)}"></td>
                 </tr>
                 <tr th:if="${rows.isEmpty()}"><td th:colspan="${columns.size()}" class="muted">Sorgu sonuç döndürmedi.</td></tr>
                 </tbody>
