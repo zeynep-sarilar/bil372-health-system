@@ -194,7 +194,7 @@ karşılaştırması.
 
 ## 5.x.6 İndeksler
 
-**Performans indeksleri** (`db/02_indexes.sql`, 7 adet). Her indeks belirli bir ekranın ya da
+**Performans indeksleri** (`db/02_indexes.sql`, 6 adet). Her indeks belirli bir ekranın ya da
 sorgunun erişim yoluna göre seçilmiştir. Hepsi PostgreSQL'in varsayılan B-tree indeksidir.
 
 | İndeks | Kullanan | Ölçüm |
@@ -202,7 +202,6 @@ sorgunun erişim yoluna göre seçilmiştir. Hepsi PostgreSQL'in varsayılan B-t
 | `idx_appointment_patient_status` `Appointment (patient_id, status)` | Randevularım, TX2 (iptal) | P1 |
 | `idx_visit_patient_date` `Visit (patient_id, visit_date)` | Muayene Geçmişi, Tahlil Sonuçlarım, Hasta Kayıtları, Q4 (LATERAL adımı), RLS | Ayrı ölçülmedi; P3 ve Q4 planlarında kullanılıyor |
 | `idx_visit_doctor_date` `Visit (doctor_id, visit_date)` | Muayene Kaydı, Tahlil (doktor), Q3, RLS | Q3 |
-| `idx_diagnosis_visit` `Diagnosis (visit_id)` | Muayenenin tanıları (`v_visit_history`) | Ayrı ölçülmedi; aşağıdaki nota bakınız |
 | `idx_prescription_visit` `Prescription (visit_id)` | Reçetelerim, Q3, `Visit` silinirken `RESTRICT` denetimi | Q3 |
 | `idx_labresult_visit` `LabResult (visit_id)` | Tahlil Sonuçlarım, muayenenin tahlilleri, `Visit` silinirken `CASCADE` | P3 |
 | `idx_labresult_test_date` `LabResult (test_id, result_date)` | Belirli bir tahlilin bir tarih aralığındaki sonuçları | P4 |
@@ -226,16 +225,16 @@ indeks oluşturur; bunlar da erişim yolu olarak kullanılır:
 - **`idx_schedule_doctor_start` kaldırıldı:** Ara raporda planlanan bu indeks,
   `UNIQUE (doctor_id, slot_start)` kısıtının oluşturduğu indeksle aynı sütunlardaydı. Aynı işi
   gören ikinci bir indeks yalnızca yer kaplar ve her `INSERT`'i yavaşlatırdı.
+- **`idx_diagnosis_visit` kaldırıldı:** Bu bölüm hazırlanırken aynı durumun `Diagnosis`'te de
+  olduğu görüldü. `UNIQUE (visit_id, icd_code)` kısıtının indeksi (`uq_diagnosis_visit_code`)
+  `visit_id` ile başladığı için `WHERE visit_id = ?` aramalarında (ör. muayenenin tanıları,
+  `v_visit_history`) da kullanılabilir. Ölçüm: `idx_diagnosis_visit` kaldırıldığında planlayıcı
+  aynı sorgu için `uq_diagnosis_visit_code` üzerinde Index Scan seçer ve okunan sayfa sayısı
+  değişmez (4 buffer). Veritabanı istatistiklerinde de bu indeks hiç kullanılmamıştı
+  (`pg_stat_user_indexes.idx_scan = 0`) ve 7,3 MB yer kaplıyordu. Bu ölçüme dayanarak indeks
+  `db/02_indexes.sql`'den kaldırıldı.
 - **Q1 ve Q2 için indeks yok:** Bu sorgular randevuların %92'sini ve %86'sını okur. Bu seçicilikte
   indeks yardımcı olmaz (5.x.7).
-
-**Tespit: `idx_diagnosis_visit` gereksiz.** Bölüm hazırlanırken aynı durumun `Diagnosis`'te de
-olduğu görüldü. `UNIQUE (visit_id, icd_code)` kısıtının indeksi (`uq_diagnosis_visit_code`)
-`visit_id` ile başladığı için `WHERE visit_id = ?` aramalarında da kullanılabilir. Ölçüm:
-`idx_diagnosis_visit` kaldırıldığında planlayıcı aynı sorgu için `uq_diagnosis_visit_code`
-üzerinde Index Scan seçer ve okunan sayfa sayısı değişmez (4 buffer). Veritabanı istatistiklerinde
-de bu indeks hiç kullanılmamıştır (`pg_stat_user_indexes.idx_scan = 0`) ve 7,3 MB yer kaplar.
-İndeks şemada şimdilik korunmaktadır.
 
 ## 5.x.7 Sorgu tasarımları ve maliyet analizi
 
@@ -332,9 +331,9 @@ Kütükcü), `db/perf/q1_q2_cost.out.txt` (Q1, Q2).
   öğrenmek için iki büyük tablo baştan sona okunur ve hash tablosu kurulur.
 - **Düşük seçicilikli sorgularda indeks kullanılmaz** (Q1, Q2 ve Q4'ün ilk adımı). Bu bir eksiklik
   değil, planlayıcının doğru kararıdır.
-- **Kapsam:** 7 performans indeksinden 5'i (ve bir UNIQUE kısıtının indeksi) ayrı ayrı
+- **Kapsam:** 6 performans indeksinden 5'i (ve bir UNIQUE kısıtının indeksi) ayrı ayrı
   ölçülmüştür. `idx_visit_patient_date` P3 ve Q4 planlarında kullanılır ama tek başına
-  kaldırılarak ölçülmemiştir; `idx_diagnosis_visit` için 5.x.6'daki tespite bakınız.
+  kaldırılarak ölçülmemiştir. Kaldırılan `idx_diagnosis_visit` için 5.x.6'ya bakınız.
 
 **Demoda gösterim.** Ölçüm betikleri doğrudan çalıştırılabilir:
 
