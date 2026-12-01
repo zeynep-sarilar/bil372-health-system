@@ -44,7 +44,7 @@ sürecin tek ve tutarlı bir veri modeliyle yönetilmesi, aşağıdaki çıktıl
   `SELECT ... FOR UPDATE` kilidi ve partial unique index ile iki katmanda korundu: aynı boş slota
   aynı anda istek gönderen 10 hastanın yalnızca biri COMMIT edildi, diğer 9'u ROLLBACK oldu.
 - **Analitik sorgular ve indeks performansı.** JOIN, alt sorgu, GROUP BY/HAVING ve `RANK()`
-  window function içeren beş analitik sorgu (Q1–Q5) yazıldı. Yedi performans indeksinin etkisi
+  window function içeren beş analitik sorgu (Q1–Q5) yazıldı. Beş performans indeksinin etkisi
   `EXPLAIN (ANALYZE, BUFFERS)` ile indeksli ve indekssiz ölçüldü. Örneğin hastanın randevu listesi
   11,2 ms'den 0,4 ms'ye, doktorun günlük randevuları 12,4 ms'den 0,08 ms'ye, tahlil sonuçları
   60 ms'den 0,26 ms'ye, hiç reçete yazmamış doktorları bulan Q3 sorgusu ise 575 ms'den 147 ms'ye

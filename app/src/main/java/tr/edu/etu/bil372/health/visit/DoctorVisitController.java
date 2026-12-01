@@ -226,7 +226,7 @@ public class DoctorVisitController {
 
     /**
      * ICD kataloğu, doktorun en sık koyduğu tanılar başta olacak şekilde (formdaki öneri listesi).
-     * Doktorun tanıları idx_visit_doctor_date + idx_diagnosis_visit ile bulunur.
+     * Doktorun tanıları idx_visit_doctor_date + uq_diagnosis_visit_code ile bulunur.
      */
     static List<Map<String, Object>> commonDiagnoses(Connection conn, int doctorId) throws SQLException {
         return Rows.list(conn, """

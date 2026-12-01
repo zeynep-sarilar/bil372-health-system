@@ -15,7 +15,10 @@ CREATE INDEX idx_appointment_patient_status ON Appointment (patient_id, status);
 
 -- ---------- Muayene / Tanı / Reçete (Delfin) ----------
 CREATE INDEX idx_visit_patient_date         ON Visit (patient_id, visit_date);
-CREATE INDEX idx_diagnosis_visit            ON Diagnosis (visit_id);
+-- idx_diagnosis_visit (visit_id) KALDIRILDI: Diagnosis'teki UNIQUE (visit_id, icd_code)
+-- kısıtının indeksi (uq_diagnosis_visit_code) visit_id ile başladığı için WHERE visit_id = ?
+-- aramalarında da kullanılıyor. Tam ölçekte idx_scan = 0 idi (7,3 MB); ikinci indeks yalnızca
+-- yer kaplar ve her INSERT'i yavaşlatırdı.
 -- Doktorun muayeneleri (Muayene Kaydı ekranı, Q3): Visit'i doktora göre arar.
 CREATE INDEX idx_visit_doctor_date          ON Visit (doctor_id, visit_date);
 -- Prescription.visit_id yabancı anahtarı: PostgreSQL FK sütununa kendiliğinden indeks
