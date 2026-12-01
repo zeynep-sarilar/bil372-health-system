@@ -1,0 +1,258 @@
+Pager usage is off.
+                                                              version                                                              
+-----------------------------------------------------------------------------------------------------------------------------------
+ PostgreSQL 19.0 (Postgres.app) on aarch64-apple-darwin25.6.0, compiled by Apple clang version 21.0.0 (clang-2100.1.1.101), 64-bit
+(1 row)
+
+ work_mem 
+----------
+ 4MB
+(1 row)
+
+ max_parallel_workers_per_gather 
+---------------------------------
+ 2
+(1 row)
+
+
+========== Seçicilik: Q1 ve Q2 randevuların yüzde kaçını okur? ==========
+ toplam_randevu | q1_okunan_yuzde | q2_okunan_yuzde 
+----------------+-----------------+-----------------
+         360447 |            92.2 |            85.7
+(1 row)
+
+CREATE VIEW
+CREATE VIEW
+
+========== Q1 sorgu maliyeti (work_mem varsayılan) ==========
+ isinma 
+--------
+    551
+(1 row)
+
+                                                                                          QUERY PLAN                                                                                          
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Subquery Scan on q1_cost  (cost=119139.72..119450.96 rows=24899 width=93) (actual time=727.206..727.354 rows=551.00 loops=1)
+   Buffers: shared hit=5847, temp read=2295 written=2295
+   ->  Sort  (cost=119139.72..119201.97 rows=24899 width=97) (actual time=727.204..727.254 rows=551.00 loops=1)
+         Sort Key: m.month, dep.name, (rank() OVER w1), (concat_ws(' '::text, doc.title, p.first_name, p.last_name))
+         Sort Method: quicksort  Memory: 71kB
+         Buffers: shared hit=5847, temp read=2295 written=2295
+         ->  Hash Join  (cost=105113.14..117321.62 rows=24899 width=97) (actual time=724.736..726.695 rows=551.00 loops=1)
+               Hash Cond: (m.doctor_id = doc.person_id)
+               Buffers: shared hit=5847, temp read=2295 written=2295
+               ->  Hash Join  (cost=105063.54..116742.93 rows=24899 width=37) (actual time=718.469..719.892 rows=551.00 loops=1)
+                     Hash Cond: (m.department_id = dep.department_id)
+                     Buffers: shared hit=5829, temp read=2295 written=2295
+                     ->  WindowAgg  (cost=105062.21..112531.82 rows=331984 width=28) (actual time=718.397..719.682 rows=551.00 loops=1)
+                           Window: w1 AS (PARTITION BY m.month, m.department_id ORDER BY m.appointment_count ROWS UNBOUNDED PRECEDING)
+                           Run Condition: (rank() OVER w1 <= 3)
+                           Storage: Memory  Maximum Storage: 17kB
+                           Buffers: shared hit=5828, temp read=2295 written=2295
+                           ->  Sort  (cost=105062.18..105892.14 rows=331984 width=20) (actual time=718.374..718.842 rows=4799.00 loops=1)
+                                 Sort Key: m.month, m.department_id, m.appointment_count DESC
+                                 Sort Method: quicksort  Memory: 380kB
+                                 Buffers: shared hit=5828, temp read=2295 written=2295
+                                 ->  Subquery Scan on m  (cost=54787.00..67807.00 rows=331984 width=20) (actual time=712.774..715.233 rows=4799.00 loops=1)
+                                       Buffers: shared hit=5828, temp read=2295 written=2295
+                                       ->  HashAggregate  (cost=54787.00..64487.16 rows=331984 width=28) (actual time=712.772..714.335 rows=4799.00 loops=1)
+                                             Group Key: s.doctor_id, d.department_id, date_trunc('month'::text, s.slot_start)
+                                             Planned Partitions: 8  Batches: 1  Memory Usage: 1305kB
+                                             Buffers: shared hit=5828, temp read=2295 written=2295
+                                             ->  Hash Join  (cost=14815.02..29265.73 rows=331984 width=24) (actual time=200.040..624.610 rows=332493.00 loops=1)
+                                                   Hash Cond: (s.doctor_id = d.person_id)
+                                                   Buffers: shared hit=5828, temp read=2295 written=2295
+                                                   ->  Hash Join  (cost=14802.02..27542.08 rows=331984 width=12) (actual time=199.905..510.432 rows=332493.00 loops=1)
+                                                         Hash Cond: (a.slot_id = s.slot_id)
+                                                         Buffers: shared hit=5824, temp read=2295 written=2295
+                                                         ->  Seq Scan on appointment a  (cost=0.00..7193.59 rows=331984 width=4) (actual time=0.007..53.958 rows=332493.00 loops=1)
+                                                               Filter: ((status)::text <> 'IPTAL'::text)
+                                                               Rows Removed by Filter: 27954
+                                                               Buffers: shared hit=2688
+                                                         ->  Hash  (cost=7396.01..7396.01 rows=426001 width=16) (actual time=198.241..198.242 rows=426001.00 loops=1)
+                                                               Buckets: 262144  Batches: 4  Memory Usage: 7455kB
+                                                               Buffers: shared hit=3136, temp written=1559
+                                                               ->  Seq Scan on doctorschedule s  (cost=0.00..7396.01 rows=426001 width=16) (actual time=0.023..49.361 rows=426001.00 loops=1)
+                                                                     Buffers: shared hit=3136
+                                                   ->  Hash  (cost=8.00..8.00 rows=400 width=8) (actual time=0.118..0.119 rows=400.00 loops=1)
+                                                         Buckets: 1024  Batches: 1  Memory Usage: 24kB
+                                                         Buffers: shared hit=4
+                                                         ->  Seq Scan on doctor d  (cost=0.00..8.00 rows=400 width=8) (actual time=0.008..0.059 rows=400.00 loops=1)
+                                                               Buffers: shared hit=4
+                     ->  Hash  (cost=1.15..1.15 rows=15 width=17) (actual time=0.027..0.028 rows=15.00 loops=1)
+                           Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                           Buffers: shared hit=1
+                           ->  Seq Scan on department dep  (cost=0.00..1.15 rows=15 width=17) (actual time=0.020..0.022 rows=15.00 loops=1)
+                                 Buffers: shared hit=1
+               ->  Hash  (cost=44.59..44.59 rows=400 width=29) (actual time=0.791..0.793 rows=400.00 loops=1)
+                     Buckets: 1024  Batches: 1  Memory Usage: 34kB
+                     Buffers: shared hit=18
+                     ->  Merge Join  (cost=0.71..44.59 rows=400 width=29) (actual time=0.049..0.575 rows=400.00 loops=1)
+                           Merge Cond: (doc.person_id = p.person_id)
+                           Buffers: shared hit=18
+                           ->  Index Scan using doctor_pkey on doctor doc  (cost=0.15..17.15 rows=400 width=12) (actual time=0.019..0.122 rows=400.00 loops=1)
+                                 Index Searches: 1
+                                 Buffers: shared hit=4
+                           ->  Index Scan using person_pkey on person p  (cost=0.29..3137.37 rows=60405 width=17) (actual time=0.022..0.156 rows=405.00 loops=1)
+                                 Index Searches: 1
+                                 Buffers: shared hit=14
+ Planning:
+   Buffers: shared hit=40
+ Planning Time: 2.089 ms
+ Execution Time: 729.155 ms
+(68 rows)
+
+
+========== Q1 sorgu maliyeti (work_mem = 32MB, yalnızca bu oturum) ==========
+SET
+ isinma 
+--------
+    551
+(1 row)
+
+                                                                                          QUERY PLAN                                                                                          
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Subquery Scan on q1_cost  (cost=79480.85..79792.09 rows=24899 width=93) (actual time=549.228..549.363 rows=551.00 loops=1)
+   Buffers: shared hit=5847
+   ->  Sort  (cost=79480.85..79543.10 rows=24899 width=97) (actual time=549.226..549.272 rows=551.00 loops=1)
+         Sort Key: m.month, dep.name, (rank() OVER w1), (concat_ws(' '::text, doc.title, p.first_name, p.last_name))
+         Sort Method: quicksort  Memory: 71kB
+         Buffers: shared hit=5847
+         ->  Hash Join  (cost=65454.27..77662.75 rows=24899 width=97) (actual time=546.849..548.729 rows=551.00 loops=1)
+               Hash Cond: (m.doctor_id = doc.person_id)
+               Buffers: shared hit=5847
+               ->  Hash Join  (cost=65404.68..77084.06 rows=24899 width=37) (actual time=546.415..547.754 rows=551.00 loops=1)
+                     Hash Cond: (m.department_id = dep.department_id)
+                     Buffers: shared hit=5829
+                     ->  WindowAgg  (cost=65403.34..72872.96 rows=331984 width=28) (actual time=546.382..547.581 rows=551.00 loops=1)
+                           Window: w1 AS (PARTITION BY m.month, m.department_id ORDER BY m.appointment_count ROWS UNBOUNDED PRECEDING)
+                           Run Condition: (rank() OVER w1 <= 3)
+                           Storage: Memory  Maximum Storage: 17kB
+                           Buffers: shared hit=5828
+                           ->  Sort  (cost=65403.32..66233.28 rows=331984 width=20) (actual time=546.370..546.747 rows=4799.00 loops=1)
+                                 Sort Key: m.month, m.department_id, m.appointment_count DESC
+                                 Sort Method: quicksort  Memory: 380kB
+                                 Buffers: shared hit=5828
+                                 ->  Subquery Scan on m  (cost=25829.57..34959.13 rows=331984 width=20) (actual time=539.940..543.206 rows=4799.00 loops=1)
+                                       Buffers: shared hit=5828
+                                       ->  HashAggregate  (cost=25829.57..31639.29 rows=331984 width=28) (actual time=539.939..542.479 rows=4799.00 loops=1)
+                                             Group Key: s.doctor_id, d.department_id, date_trunc('month'::text, s.slot_start)
+                                             Batches: 1  Memory Usage: 8473kB
+                                             Buffers: shared hit=5828
+                                             ->  Hash Join  (cost=12734.02..22509.73 rows=331984 width=24) (actual time=171.127..465.111 rows=332493.00 loops=1)
+                                                   Hash Cond: (s.doctor_id = d.person_id)
+                                                   Buffers: shared hit=5828
+                                                   ->  Hash Join  (cost=12721.02..20786.08 rows=331984 width=12) (actual time=171.008..362.480 rows=332493.00 loops=1)
+                                                         Hash Cond: (a.slot_id = s.slot_id)
+                                                         Buffers: shared hit=5824
+                                                         ->  Seq Scan on appointment a  (cost=0.00..7193.59 rows=331984 width=4) (actual time=0.007..52.540 rows=332493.00 loops=1)
+                                                               Filter: ((status)::text <> 'IPTAL'::text)
+                                                               Rows Removed by Filter: 27954
+                                                               Buffers: shared hit=2688
+                                                         ->  Hash  (cost=7396.01..7396.01 rows=426001 width=16) (actual time=170.825..170.826 rows=426001.00 loops=1)
+                                                               Buckets: 524288  Batches: 1  Memory Usage: 25729kB
+                                                               Buffers: shared hit=3136
+                                                               ->  Seq Scan on doctorschedule s  (cost=0.00..7396.01 rows=426001 width=16) (actual time=0.010..47.932 rows=426001.00 loops=1)
+                                                                     Buffers: shared hit=3136
+                                                   ->  Hash  (cost=8.00..8.00 rows=400 width=8) (actual time=0.112..0.113 rows=400.00 loops=1)
+                                                         Buckets: 1024  Batches: 1  Memory Usage: 24kB
+                                                         Buffers: shared hit=4
+                                                         ->  Seq Scan on doctor d  (cost=0.00..8.00 rows=400 width=8) (actual time=0.005..0.056 rows=400.00 loops=1)
+                                                               Buffers: shared hit=4
+                     ->  Hash  (cost=1.15..1.15 rows=15 width=17) (actual time=0.023..0.023 rows=15.00 loops=1)
+                           Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                           Buffers: shared hit=1
+                           ->  Seq Scan on department dep  (cost=0.00..1.15 rows=15 width=17) (actual time=0.017..0.019 rows=15.00 loops=1)
+                                 Buffers: shared hit=1
+               ->  Hash  (cost=44.59..44.59 rows=400 width=29) (actual time=0.416..0.418 rows=400.00 loops=1)
+                     Buckets: 1024  Batches: 1  Memory Usage: 34kB
+                     Buffers: shared hit=18
+                     ->  Merge Join  (cost=0.71..44.59 rows=400 width=29) (actual time=0.029..0.315 rows=400.00 loops=1)
+                           Merge Cond: (doc.person_id = p.person_id)
+                           Buffers: shared hit=18
+                           ->  Index Scan using doctor_pkey on doctor doc  (cost=0.15..17.15 rows=400 width=12) (actual time=0.016..0.081 rows=400.00 loops=1)
+                                 Index Searches: 1
+                                 Buffers: shared hit=4
+                           ->  Index Scan using person_pkey on person p  (cost=0.29..3137.37 rows=60405 width=17) (actual time=0.008..0.084 rows=405.00 loops=1)
+                                 Index Searches: 1
+                                 Buffers: shared hit=14
+ Planning:
+   Buffers: shared hit=36
+ Planning Time: 0.910 ms
+ Execution Time: 560.856 ms
+(68 rows)
+
+RESET
+
+========== Q2 sorgu maliyeti ==========
+ isinma 
+--------
+      4
+(1 row)
+
+                                                                                          QUERY PLAN                                                                                          
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Subquery Scan on q2_cost  (cost=16291.44..16291.50 rows=5 width=61) (actual time=173.211..176.668 rows=4.00 loops=1)
+   Buffers: shared hit=5853
+   ->  Sort  (cost=16291.44..16291.45 rows=5 width=65) (actual time=173.210..176.665 rows=4.00 loops=1)
+         Sort Key: (round(((100.0 * (count(*) FILTER (WHERE ((a.status)::text = 'GELMEDI'::text)))::numeric) / (count(*))::numeric), 1)) DESC
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=5853
+         ->  Finalize GroupAggregate  (cost=16239.11..16291.38 rows=5 width=65) (actual time=172.814..176.656 rows=4.00 loops=1)
+               Group Key: dep.department_id
+               Filter: (((100.0 * (count(*) FILTER (WHERE ((a.status)::text = 'GELMEDI'::text)))::numeric) / (count(*))::numeric) > '20'::numeric)
+               Rows Removed by Filter: 11
+               Buffers: shared hit=5853
+               ->  Gather Merge  (cost=16239.11..16287.97 rows=401 width=33) (actual time=172.695..176.479 rows=1200.00 loops=1)
+                     Workers Planned: 2
+                     Workers Launched: 2
+                     Buffers: shared hit=5853
+                     ->  Merge Join  (cost=15239.08..15241.66 rows=167 width=33) (actual time=166.314..166.454 rows=400.00 loops=3)
+                           Merge Cond: (d.department_id = dep.department_id)
+                           Buffers: shared hit=5853
+                           ->  Sort  (cost=15237.64..15238.06 rows=167 width=20) (actual time=166.185..166.228 rows=400.00 loops=3)
+                                 Sort Key: d.department_id
+                                 Sort Method: quicksort  Memory: 40kB
+                                 Buffers: shared hit=5850
+                                 Worker 0:  Sort Method: quicksort  Memory: 40kB
+                                 Worker 1:  Sort Method: quicksort  Memory: 40kB
+                                 ->  Hash Join  (cost=15226.41..15231.47 rows=167 width=20) (actual time=165.826..166.040 rows=400.00 loops=3)
+                                       Hash Cond: (s.doctor_id = d.person_id)
+                                       Buffers: shared hit=5842
+                                       ->  Partial HashAggregate  (cost=15213.41..15217.41 rows=400 width=20) (actual time=165.611..165.708 rows=400.00 loops=3)
+                                             Group Key: s.doctor_id
+                                             Batches: 1  Memory Usage: 72kB
+                                             Buffers: shared hit=5830
+                                             Worker 0:  Batches: 1  Memory Usage: 72kB
+                                             Worker 1:  Batches: 1  Memory Usage: 72kB
+                                             ->  Parallel Hash Join  (cost=7600.68..13931.42 rows=128199 width=13) (actual time=66.085..143.707 rows=102970.00 loops=3)
+                                                   Hash Cond: (s.slot_id = a.slot_id)
+                                                   Buffers: shared hit=5830
+                                                   ->  Parallel Seq Scan on doctorschedule s  (cost=0.00..4911.00 rows=177500 width=8) (actual time=0.007..14.321 rows=142000.33 loops=3)
+                                                         Buffers: shared hit=3136
+                                                   ->  Parallel Hash  (cost=5338.35..5338.35 rows=180987 width=13) (actual time=65.159..65.160 rows=102970.00 loops=3)
+                                                         Buckets: 524288  Batches: 1  Memory Usage: 18624kB
+                                                         Buffers: shared hit=2694
+                                                         ->  Parallel Seq Scan on appointment a  (cost=0.00..5338.35 rows=180987 width=13) (actual time=0.022..29.882 rows=102970.00 loops=3)
+                                                               Filter: ((status)::text = ANY ('{GELMEDI,TAMAMLANDI}'::text[]))
+                                                               Rows Removed by Filter: 17179
+                                                               Buffers: shared hit=2694
+                                       ->  Hash  (cost=8.00..8.00 rows=400 width=8) (actual time=0.185..0.185 rows=400.00 loops=3)
+                                             Buckets: 1024  Batches: 1  Memory Usage: 24kB
+                                             Buffers: shared hit=12
+                                             ->  Seq Scan on doctor d  (cost=0.00..8.00 rows=400 width=8) (actual time=0.048..0.108 rows=400.00 loops=3)
+                                                   Buffers: shared hit=12
+                           ->  Sort  (cost=1.44..1.48 rows=15 width=17) (actual time=0.123..0.125 rows=15.00 loops=3)
+                                 Sort Key: dep.department_id
+                                 Sort Method: quicksort  Memory: 25kB
+                                 Buffers: shared hit=3
+                                 Worker 0:  Sort Method: quicksort  Memory: 25kB
+                                 Worker 1:  Sort Method: quicksort  Memory: 25kB
+                                 ->  Seq Scan on department dep  (cost=0.00..1.15 rows=15 width=17) (actual time=0.090..0.092 rows=15.00 loops=3)
+                                       Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=37
+ Planning Time: 0.773 ms
+ Execution Time: 176.789 ms
+(62 rows)
+
