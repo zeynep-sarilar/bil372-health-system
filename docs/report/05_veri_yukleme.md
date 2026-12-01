@@ -2,7 +2,7 @@
 
 > Yazan: Zeynep Sarılar. Bölüm numarası rapor birleştirilirken kesinleşecek.
 > Satır sayıları ve ölçümler tüm modüllerin verisiyle alınmıştır. Muayene/tanı/reçete kuralları
-> Delfin Kütükcü tarafından yazılmıştır; **[İpek]** ile işaretli yere İpek kendi üreticisinin kurallarını yazacak.
+> Delfin Kütükcü, tahlil ve paylaşım kuralları İpek Atak tarafından yazılmıştır.
 
 ## 5.x.1 Gereksinim
 
@@ -165,8 +165,45 @@ TAMAMLANDI randevuya karşılık gelir).
 
 ### Tahlil ve paylaşım (`labs.py`)
 
-> **[İpek]** Tahlil türleri ve referans aralıkları, referans dışı sonuç oranı (Q4), DataShare
-> izinlerinin dağılımı (Q5), satır sayıları.
+> Yazan: İpek Atak.
+
+- **Tahlil kataloğu (LabTest):** Hemogram, biyokimya, lipid, tiroid, vitamin ve inflamasyon
+  gruplarından 25 tahlil. Birimler ve referans aralıkları erişkin değerlerine yakın seçilmiştir
+  (ör. Hemoglobin 12,0–17,5 g/dL, Açlık Kan Şekeri 70–100 mg/dL, TSH 0,4–4,0 mIU/L). Her aralık
+  `CHECK (ref_min <= ref_max)` kısıtını sağlar.
+- **Muayene başına tahlil (LabResult):** Tahlil sayısı ortalaması 1,2 olan Poisson dağılımıyla
+  seçilir (en fazla 6). Muayenelerin %30,3'ünde hiç tahlil yoktur. Sonuç, muayeneden 30 dakika
+  ile 6 saat sonra çıkar. Toplam 314.879 sonuç (≥ 250.000).
+- **Polikliniğe göre tahlil seçimi:** Her poliklinikte 3–5 "odak" tahlil 4 kat ağırlıklıdır
+  (Endokrinoloji'de TSH ve HbA1c, Kardiyoloji'de lipid paneli, Üroloji'de kreatinin ve üre
+  gibi). En sık istenen tahliller Açlık Kan Şekeri (30.974) ve Hemoglobin (30.174).
+- **Sonuç değerleri:** Her sonuç, referans aralığının ortasını merkez alan normal dağılımla
+  üretilir (standart sapma = aralığın yarı genişliği / 1,6). Böylece sonuçların yaklaşık %10'u
+  kendiliğinden aralık dışına düşer: gerçekleşen dağılım %89,8 normal, %4,8 düşük, %5,4 yüksek.
+  Değer sıfırın altına düşmez. Alt sınırı 0 olan tahlillerde (CRP, Sedimantasyon) yalnızca
+  "yüksek" sonuç mümkün olduğu için aralık dışı oranı daha düşüktür (%5,6 ve %4,8; en yüksek
+  oran %11,7 ile Demir).
+- **Kronik sapma (Q4 için):** Hastaların %12'sinde 1–2 tahlilin ortalaması, aralığın yarı
+  genişliğinin 1,8 katı kadar yukarı ya da aşağı kaydırılır. Bu hastalar o tahlilde tekrar tekrar
+  aralık dışı sonuç verir (ör. hep yüksek şeker). Sonuçta 21.307 hastanın en az bir sonucu aralık
+  dışıdır; Q4'ün eşiğini (en az 3 aralık dışı sonuç) 2.101 hasta geçer ve sorgu bunlardan en çok
+  aralık dışı sonucu olan 100 hastayı listeler.
+- **Veri paylaşım izni (DataShare):** Hastaların %25'i (15.098 hasta) 1 (%60), 2 (%30) ya da 3
+  (%10) farklı doktora izin verir; toplam 22.627 izin. Kapsam dağılımı: TUMU %39,3, TAHLIL %25,3,
+  MUAYENE %20,1, RECETE %15,2. Süre 7, 30, 90, 180 ya da 365 gündür (en sık 30 gün). Aynı hasta
+  aynı doktora tek izin verir; veride tekrar eden hasta–doktor çifti yoktur.
+- **Zaman ve Q5:** İzin tarihleri "bugün"den (28.11.2026) önceki 12 aya yayılır; izinlerin %20'si
+  (4.524) son 30 gündedir. Q5 bu pencereyi `LOCALTIMESTAMP - INTERVAL '30 days'` ile hesapladığı
+  için sorgu sonucu çalıştırılan güne göre değişir; demo öncesi veri güncel tarihle yeniden
+  üretilmelidir.
+- **Doktor popülerliği:** Doktorların izin alma ağırlığı Pareto dağılımından gelir ve yaklaşık
+  %10'u hiç izin almaz (gerçekleşen: 400 doktordan 36'sı). En çok izin alan doktor 516 izin
+  almıştır. Böylece Q5'teki `RANK()` sıralamasında hem belirgin farklar hem eşitlikler oluşur.
+- **Demo hesapları:** Demo hastası, demo doktoruna TUMU kapsamlı (90 gün) ve bir başka doktora
+  TAHLIL kapsamlı (30 gün) aktif izin, bir doktora da süresi dolmuş bir RECETE izni vermiştir. Demo
+  doktoru ayrıca 8 hastadan aktif izin almıştır. Böylece "Paylaşım İzinleri" ve "Hasta Kayıtları"
+  ekranları demoda boş görünmez. TX4'ün ROLLBACK durumu da hazır bir örnekle gösterilebilir: demo
+  doktoruna verilecek her yeni izin, zaten var olan TUMU izni kapsamında kalır.
 
 ## 5.x.5 Yükleme betiği (`data/load.sql`)
 
