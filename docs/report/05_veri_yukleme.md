@@ -340,6 +340,10 @@ tablolarda görülür (ortanca, A → B):
 geldiğini gösteren bir kontrol grubudur. Diagnosis'te ise beklenen kazanç görülmemiştir;
 nedeni bu ölçümle ayrıştırılamamıştır.
 
+*Not:* Bu ölçüm, `02_indexes.sql`'de 7 indeks varken yapılmıştır. Tablodaki `Diagnosis (visit_id)`
+indeksi (`idx_diagnosis_visit`) daha sonra gereksiz olduğu için kaldırılmıştır (Bölüm 5.x.6);
+güncel dosyada 6 indeks vardır.
+
 **Veri boyutunun etkisi:** Aynı deney yalnızca randevu modülünün verisiyle (2 büyük tablo)
 yapıldığında anlamlı bir fark çıkmamıştı (7,92 sn'ye karşı 7,70 sn, aralıklar tamamen
 örtüşüyordu): o anda `02_indexes.sql`'deki indekslerden yalnızca biri dolu bir tabloya aitti.
