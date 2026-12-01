@@ -89,6 +89,9 @@ psql -U postgres -d bil372 -f db/queries/q5_recent_share_doctor_rank.sql
 psql -U postgres -d bil372 -f db/perf/appointment_index_perf.sql > db/perf/appointment_index_perf.out.txt
 psql -U postgres -d bil372 -f db/perf/lab_index_perf.sql > db/perf/lab_index_perf.out.txt
 
+# Q1 ve Q2 sorgu maliyeti (indeks kullanmayan düşük seçicilikli sorgular, work_mem deneyi)
+psql -U postgres -d bil372 -f db/perf/q1_q2_cost.sql > db/perf/q1_q2_cost.out.txt
+
 # Veri yükleme ölçümleri: COPY/INSERT karşılaştırması, indeksler önce/sonra (~3 dakika)
 # Geçici bir veritabanı (bil372_bench) kullanır; sonuç db/perf/load_benchmark.out.txt
 PGUSER=postgres python3 db/perf/load_benchmark.py --repeat 5
