@@ -48,7 +48,7 @@ Süre kısa: öncelik her zaman **teslim şartlarını eksiksiz karşılamak**, 
 | `docs/BIL372_Ara_Rapor1.pdf` | Ara rapor: domain, şema, silme kuralları, transaction senaryoları, indeksler, roller, menüler, analitik sorgular |
 | `docs/Proje_Tanimi.pdf` | Ders proje rehberi — **şartların asıl kaynağı** |
 | `docs/ROADMAP.md` | **Yol haritası:** alınan kararlar, klasör yapısı, görev dağılımı, takvim |
-| `db/00_schema.sql` | PostgreSQL şeması v3: 18 tablo (IcdCode dahil) + kısıtlar. Trigger'lar `db/01_triggers.sql`, 6 indeks `db/02_indexes.sql`; hepsi `db/setup.sql` ile kurulur, `db/tests/schema_test.sql` ile test edilir |
+| `db/00_schema.sql` | PostgreSQL şeması v3: 18 tablo (IcdCode dahil) + kısıtlar. Trigger'lar `db/01_triggers.sql`, 7 performans indeksi `db/02_indexes.sql`; hepsi `db/setup.sql` ile kurulur, `db/tests/schema_test.sql` ile test edilir |
 | `docs/diagrams/relational_schema_v3.*` | İlişkisel şema diyagramı v3 (`.png/.svg/.drawio`); `relational_build.py` ile veritabanı kataloğundan üretilir. Eski v2: `docs/relational_schema_v2.drawio` |
 | `docs/diagrams/eer.*` | EER diyagramı (`eer_build.py` ile üretilir) |
 
@@ -59,26 +59,27 @@ güncellenir (ya da güncellenmesi gerektiği açıkça not edilir).
 
 Son rapor bölümleri:
 
-1. Gerçek dünya probleminin tanımı — *ara rapordan genişletilecek*
-2. Gereksinim analizi (mevcut sistemler, ihtiyaç) — *eksik*
-3. Kavramsal tasarım: **EER diyagramı** (varlıklar, öznitelikler, ilişkiler, yapısal kısıtlar, özelleştirme) — *eksik*
-4. Mantıksal tasarım ve şema diyagramları + **normalizasyon (1NF, 2NF, 3NF, BCNF)** — *şema var, normalizasyon eksik*
+1. Gerçek dünya probleminin tanımı — *var* (`docs/report/01_...`)
+2. Gereksinim analizi (mevcut sistemler, ihtiyaç) — *var* (`02_...`)
+3. Kavramsal tasarım: **EER diyagramı** (varlıklar, öznitelikler, ilişkiler, yapısal kısıtlar, özelleştirme) — *var* (`03_...`)
+4. Mantıksal tasarım ve şema diyagramları + **normalizasyon (1NF, 2NF, 3NF, BCNF)** — *var* (`04_...`)
 5. Tasarımın uyarlanması:
-   - Yazılım/donanım ortamı ve seçilen VTYS bilgisi
-   - Tablolar, kısıtlar, silme/güncelleme kuralları — *var*
-   - **View'lar** — *eksik*
-   - **Rol tabanlı erişim (GRANT/REVOKE)** — *raporda planlandı, SQL yok*
-   - **Veri yükleme:** ana tablolarda ≥250.000 satır, bulk/batch insert — *eksik*
-   - **İndeksler** — *var (6 adet)*
-   - **Sorgu tasarımları:** sorgu maliyeti analizi + indeksli/indekssiz performans karşılaştırması (EXPLAIN ANALYZE) — *eksik*
-6. Uygulama programı tanıtımı ve örnek kullanım (ekran görüntüleri) — *eksik*
-7. Sonuç
-8. Referanslar
+   - Yazılım/donanım ortamı ve seçilen VTYS bilgisi — *var* (`05_uyarlama.md`)
+   - Tablolar, kısıtlar, silme/güncelleme kuralları — *var* (`05_uyarlama.md`)
+   - **View'lar** — *var (7)* (`db/03_views.sql`, `05_uyarlama.md`)
+   - **Rol tabanlı erişim (GRANT/REVOKE)** — *var* (`db/04_roles.sql` + RLS, `05_uyarlama.md`)
+   - **Veri yükleme:** ana tablolarda ≥250.000 satır, bulk/batch insert — *var* (`05_veri_yukleme.md`)
+   - **İndeksler** — *var (7 performans indeksi)* (`05_uyarlama.md`)
+   - **Sorgu tasarımları:** sorgu maliyeti analizi + indeksli/indekssiz performans karşılaştırması (EXPLAIN ANALYZE) — *var* (`db/perf/`, `05_uyarlama.md`)
+   - Transaction senaryoları — *var* (`05_transaction_senaryolari.md`)
+6. Uygulama programı tanıtımı ve örnek kullanım (ekran görüntüleri) — *var* (`06_...`, 3 dosya)
+7. Sonuç — *var* (`07_sonuc.md`)
+8. Referanslar — *var* (`08_referanslar.md`)
 
 Ek zorunluluklar:
 
 - **≥5 non-trivial analitik sorgu:** ≥3 tablo JOIN, subquery, GROUP BY/HAVING veya window function
-  içermeli. Raporda 5 sorgu planlandı (Bölüm 9) — SQL'leri yazılacak.
+  içermeli. 5 sorgu `db/queries/q1..q5` altında; yönetici Raporlar ekranı da bunları çalıştırır.
 - **Transaction yönetimi** (BEGIN/COMMIT/ROLLBACK) uygulama içinde, çok tablolu işlemlerde.
   Raporda 4 senaryo var: randevu alma (`SELECT ... FOR UPDATE`), randevu iptali, reçete yazma, izin verme.
 - **Demo:** indekslerin etkisi execution plan üzerinden gösterilecek.
@@ -125,6 +126,8 @@ Yeni bir şema değişikliği önce önerilir ve onay alınır (Bölüm 9).
 - ~~Rol yetkileri satır düzeyinde ("doktor yalnızca kendi hastaları") → view'lar + RLS ile çözülecek.~~
   Çözüldü: `db/04_roles.sql` (GRANT/REVOKE + RLS), test `db/tests/roles_test.sql`.
 - Ara rapordaki "randevusuz (acil) ziyaret" ifadesi son raporda düzeltilecek.
+- `idx_diagnosis_visit`, `UNIQUE (visit_id, icd_code)` kısıtının indeksiyle örtüşüyor (hiç kullanılmamış);
+  kaldırılması Delfin'e soruldu. `07_sonuc.md:47`'deki "yedi performans indeksi" ifadesi düzeltilecek (ölçülen 5).
 
 ## 7. Repo yapısı ve görev dağılımı
 
@@ -200,8 +203,9 @@ sözleşmedir, değişikliği grupça konuşulur.
 - [x] Roller (GRANT/REVOKE, RLS): `db/04_roles.sql`, test `db/tests/roles_test.sql`
 - [x] Sentetik veri üretimi + bulk load (tam ölçek: Appointment 360k, Visit 263k, Diagnosis 355k, LabResult 315k)
 - [x] 5 analitik sorgu (`db/queries/q1..q5`)
-- [x] İndeks performans çıktıları (`db/perf/`: randevu, Q3, tahlil)
-- [ ] İndeks performans bölümünün rapora birleştirilmesi (İpek)
+- [x] İndeks performans çıktıları (`db/perf/`: randevu, Q3, tahlil, Q1/Q2 maliyeti)
+- [x] İndeks performans bölümünün rapora birleştirilmesi (İpek, `docs/report/05_uyarlama.md`)
 - [x] Web uygulaması: Randevu (TX1, TX2, Günlük Randevular, Takvim Yönetimi), Muayene/Reçete (TX3), Tahlil/Paylaşım (TX4), Doktor Yönetimi
-- [ ] Son rapor
+- [x] Rapor bölüm taslakları (1–8) `docs/report/` altında
+- [ ] Son rapor: .docx birleştirme, "5.x / 6.x" numaralandırma, şema ↔ diyagram ↔ rapor tutarlılık kontrolü
 - [ ] Demo hazırlığı
