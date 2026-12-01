@@ -48,7 +48,7 @@ Süre kısa: öncelik her zaman **teslim şartlarını eksiksiz karşılamak**, 
 | `docs/BIL372_Ara_Rapor1.pdf` | Ara rapor: domain, şema, silme kuralları, transaction senaryoları, indeksler, roller, menüler, analitik sorgular |
 | `docs/Proje_Tanimi.pdf` | Ders proje rehberi — **şartların asıl kaynağı** |
 | `docs/ROADMAP.md` | **Yol haritası:** alınan kararlar, klasör yapısı, görev dağılımı, takvim |
-| `db/00_schema.sql` | PostgreSQL şeması v3: 18 tablo (IcdCode dahil) + kısıtlar. Trigger'lar `db/01_triggers.sql`, 7 performans indeksi `db/02_indexes.sql`; hepsi `db/setup.sql` ile kurulur, `db/tests/schema_test.sql` ile test edilir |
+| `db/00_schema.sql` | PostgreSQL şeması v3: 18 tablo (IcdCode dahil) + kısıtlar. Trigger'lar `db/01_triggers.sql`, performans indeksleri `db/02_indexes.sql`; hepsi `db/setup.sql` ile kurulur, `db/tests/schema_test.sql` ile test edilir |
 | `docs/diagrams/relational_schema_v3.*` | İlişkisel şema diyagramı v3 (`.png/.svg/.drawio`); `relational_build.py` ile veritabanı kataloğundan üretilir. Eski v2: `docs/relational_schema_v2.drawio` |
 | `docs/diagrams/eer.*` | EER diyagramı (`eer_build.py` ile üretilir) |
 
@@ -69,7 +69,7 @@ Son rapor bölümleri:
    - **View'lar** — *var (7)* (`db/03_views.sql`, `05_uyarlama.md`)
    - **Rol tabanlı erişim (GRANT/REVOKE)** — *var* (`db/04_roles.sql` + RLS, `05_uyarlama.md`)
    - **Veri yükleme:** ana tablolarda ≥250.000 satır, bulk/batch insert — *var* (`05_veri_yukleme.md`)
-   - **İndeksler** — *var (7 performans indeksi)* (`05_uyarlama.md`)
+   - **İndeksler** — *var* (`05_uyarlama.md`)
    - **Sorgu tasarımları:** sorgu maliyeti analizi + indeksli/indekssiz performans karşılaştırması (EXPLAIN ANALYZE) — *var* (`db/perf/`, `05_uyarlama.md`)
    - Transaction senaryoları — *var* (`05_transaction_senaryolari.md`)
 6. Uygulama programı tanıtımı ve örnek kullanım (ekran görüntüleri) — *var* (`06_...`, 3 dosya)
