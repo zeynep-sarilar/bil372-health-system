@@ -82,12 +82,14 @@ Büyük veri (`--scale full`) yüklendikten sonra:
 # Analitik sorgular (db/queries/)
 psql -U postgres -d bil372 -f db/queries/q1_doctor_monthly_rank.sql
 psql -U postgres -d bil372 -f db/queries/q2_high_no_show_departments.sql
+psql -U postgres -d bil372 -f db/queries/q3_doctors_without_prescriptions.sql
 psql -U postgres -d bil372 -f db/queries/q4_out_of_range_lab_patients.sql
 psql -U postgres -d bil372 -f db/queries/q5_recent_share_doctor_rank.sql
 
 # İndeksli / indekssiz EXPLAIN (ANALYZE, BUFFERS) karşılaştırması (db/perf/)
 psql -U postgres -d bil372 -f db/perf/appointment_index_perf.sql > db/perf/appointment_index_perf.out.txt
 psql -U postgres -d bil372 -f db/perf/lab_index_perf.sql > db/perf/lab_index_perf.out.txt
+psql -U postgres -d bil372 -f db/perf/q3_explain.sql > db/perf/q3_explain.txt
 
 # Q1 ve Q2 sorgu maliyeti (indeks kullanmayan düşük seçicilikli sorgular, work_mem deneyi)
 psql -U postgres -d bil372 -f db/perf/q1_q2_cost.sql > db/perf/q1_q2_cost.out.txt
@@ -101,21 +103,10 @@ PGUSER=postgres python3 db/perf/load_benchmark.py --repeat 5
 Q5 ve bazı view'lar "şimdi"ye (`LOCALTIMESTAMP`) göre çalışır; sentetik verinin "bugün"ü
 28.11.2026'dır. Bu tarihten çok sonra (ör. demo günü) sonuçlar boşalabilir.
 
-Performans betikleri indeksi `BEGIN; DROP INDEX ...; ROLLBACK;` ile geçici olarak kaldırır;
-betik bitince indeksler yerindedir, veritabanı değişmez.
-
-## Analitik sorgular ve indeks performansı
-
-`--scale full` veriyle (komutlar repo kökünden):
-
-```bash
-psql -U postgres -d bil372 -f db/queries/q3_doctors_without_prescriptions.sql
-psql -U postgres -d bil372 -f db/perf/q3_explain.sql > db/perf/q3_explain.txt
-```
-
-`db/perf/*_explain.sql` betikleri aynı sorguyu önce indeksli, sonra indeksler `DROP INDEX` ile kaldırılmış hâlde
-`EXPLAIN (ANALYZE, BUFFERS)` ile çalıştırır. İndeksler transaction içinde kaldırılıp sonda ROLLBACK edilir,
-veritabanı değişmez. Windows'ta `q3_explain.sql` içindeki `cat` yerine Git Bash ya da WSL kullanın.
+Performans betikleri aynı sorguyu önce indeksli, sonra indeks `BEGIN; DROP INDEX ...; ROLLBACK;`
+ile geçici olarak kaldırılmış hâlde `EXPLAIN (ANALYZE, BUFFERS)` ile çalıştırır; betik bitince
+indeksler yerindedir, veritabanı değişmez. Windows'ta `q3_explain.sql` içindeki `cat` yerine
+Git Bash ya da WSL kullanın.
 
 ## Diyagramlar
 
@@ -171,7 +162,7 @@ bırakılır). Slot seçimi ve doğrulama için `psql` kullanılır (`--db`, var
 
 | Klasör | İçerik |
 |---|---|
-| `db/` | `00_schema.sql` (tablolar, kısıtlar) · `01_triggers.sql` · `02_indexes.sql` · `03_views.sql` · `setup.sql` (hepsini sırayla çalıştırır) · `tests/` |
+| `db/` | `00_schema.sql` (tablolar, kısıtlar) · `01_triggers.sql` · `02_indexes.sql` · `03_views.sql` · `04_roles.sql` (roller, GRANT/REVOKE, RLS) · `setup.sql` (hepsini sırayla çalıştırır) · `tests/` |
 | `data/` | `generate.py` (sentetik veri üretici) · `gen/` (modül başına üreticiler) · `load.sql` (COPY ile toplu yükleme) |
 | `app/` | Spring Boot uygulaması (Java 17, düz JDBC, Thymeleaf). Ortak kod `common/`, modüller `appointment/`, `visit/`, `lab/`, `share/`, `admin/` |
 | `db/queries/`, `db/perf/` | Analitik sorgular · EXPLAIN betikleri ve çıktıları |

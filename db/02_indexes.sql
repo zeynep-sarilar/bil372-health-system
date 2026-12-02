@@ -1,7 +1,8 @@
 -- =========================================================
 -- BIL372 şema v3 — Performans indeksleri
--- Ara rapor Bölüm 6'daki indeksler (5 ayrı indeks + UNIQUE kısıtının indeksi). Bütünlük amaçlı partial unique index
--- (uq_appointment_active_slot) 00_schema.sql'de.
+-- 6 performans indeksi. Ara rapor Bölüm 6'daki plandan iki indeks (idx_schedule_doctor_start,
+-- idx_diagnosis_visit) UNIQUE kısıtlarının indeksleriyle örtüştüğü için kaldırıldı (gerekçeler aşağıda).
+-- Bütünlük amaçlı partial unique index (uq_appointment_active_slot) 00_schema.sql'de.
 -- Modüller kendi indekslerini bu dosyada kendi bölümlerine ekler.
 -- Toplu yüklemede bu dosyayı veriden SONRA çalıştırmak yüklemeyi hızlandırır.
 -- =========================================================
