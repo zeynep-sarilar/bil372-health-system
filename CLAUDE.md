@@ -126,8 +126,6 @@ Yeni bir şema değişikliği önce önerilir ve onay alınır (Bölüm 9).
 - ~~Rol yetkileri satır düzeyinde ("doktor yalnızca kendi hastaları") → view'lar + RLS ile çözülecek.~~
   Çözüldü: `db/04_roles.sql` (GRANT/REVOKE + RLS), test `db/tests/roles_test.sql`.
 - Ara rapordaki "randevusuz (acil) ziyaret" ifadesi son raporda düzeltilecek.
-- `idx_diagnosis_visit`, `UNIQUE (visit_id, icd_code)` kısıtının indeksiyle örtüşüyor (hiç kullanılmamış);
-  kaldırılması Delfin'e soruldu. `07_sonuc.md:47`'deki "yedi performans indeksi" ifadesi düzeltilecek (ölçülen 5).
 
 ## 7. Repo yapısı ve görev dağılımı
 
